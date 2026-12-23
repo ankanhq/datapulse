@@ -54,11 +54,14 @@ SAMPLE_FILE_PATH = os.getenv("DATAPULSE_DATA_FILE", "./data_10m.csv")
 # CORS allowed origins (comma-separated). Defaults to the local dev servers; in
 # production set DATAPULSE_CORS_ORIGINS to the deployed frontend's URL.
 _DEFAULT_CORS_ORIGINS = "http://localhost:5173,http://localhost:3000"
-CORS_ALLOW_ORIGINS = [
-    o.strip()
-    for o in os.getenv("DATAPULSE_CORS_ORIGINS", _DEFAULT_CORS_ORIGINS).split(",")
-    if o.strip()
-]
+# The app's own address is always allowed, whatever the environment lists.
+_APP_ORIGIN = "https://rowmira.vercel.app"
+CORS_ALLOW_ORIGINS = list(dict.fromkeys([
+    *(o.strip()
+      for o in os.getenv("DATAPULSE_CORS_ORIGINS", _DEFAULT_CORS_ORIGINS).split(",")
+      if o.strip()),
+    _APP_ORIGIN,
+]))
 
 # Free-tier guard rails.
 MAX_UPLOAD_BYTES = int(os.getenv("DATAPULSE_MAX_UPLOAD_MB", "25")) * 1024 * 1024
