@@ -152,6 +152,10 @@ def _create_tables() -> None:
     _exec("CREATE INDEX IF NOT EXISTS idx_weekly_user ON weekly_emails (user_id)")
     if _backend == "postgres":
         _exec("ALTER TABLE weekly_emails ENABLE ROW LEVEL SECURITY")
+    try:  # tables made before the language choice; the same approach as above
+        _exec("ALTER TABLE weekly_emails ADD COLUMN lang TEXT DEFAULT 'en'")
+    except Exception:  # noqa: BLE001 - column already present
+        pass
 
 
 # --- datasets --------------------------------------------------------------
@@ -292,21 +296,22 @@ def delete_share(dataset_id: str, user_id: str) -> None:
 
 # --- Monday email -----------------------------------------------------------
 
-_WEEKLY_COLS = "token, user_id, dataset_id, email, metric, last_week"
+_WEEKLY_COLS = "token, user_id, dataset_id, email, metric, last_week, lang"
 
 
 def _row_to_weekly(row) -> Optional[dict]:  # noqa: ANN001
     return dict(zip(_WEEKLY_COLS.split(", "), row)) if row else None
 
 
-def save_weekly(token: str, user_id: str, dataset_id: str, email: str, metric: str) -> None:
+def save_weekly(token: str, user_id: str, dataset_id: str, email: str, metric: str,
+                lang: str = "en") -> None:
     """Turn the email on, or change what it follows. An existing one keeps its
     token, so the unsubscribe link in emails already sent keeps working."""
     _exec(
-        "INSERT INTO weekly_emails (token, user_id, dataset_id, email, metric, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (dataset_id) DO UPDATE SET "
-        "email = excluded.email, metric = excluded.metric",
-        (token, user_id, dataset_id, email, metric, time.time()),
+        "INSERT INTO weekly_emails (token, user_id, dataset_id, email, metric, lang, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (dataset_id) DO UPDATE SET "
+        "email = excluded.email, metric = excluded.metric, lang = excluded.lang",
+        (token, user_id, dataset_id, email, metric, lang, time.time()),
     )
 
 

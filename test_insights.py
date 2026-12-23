@@ -1320,3 +1320,36 @@ def test_days_are_not_charted_by_the_hour(when, expected):
     ds = _paste("\n".join(["date,amount"] + [f"{when.format(d=d)},{d}" for d in range(1, 9)]))
     r = client.get(f"/datasets/{ds}/chart", params={"chart_type": "time_series", "column": "date"}).json()
     assert r["interval"] == expected
+
+
+def test_weekly_email_in_bengali(monkeypatch):
+    skip = [("Salt Lake", 18), ("Salt Lake", 19)]
+    with _weekly_sheet(monkeypatch, _shop_csv(skip)) as (ds, h, _):
+        client.post(f"/datasets/{ds}/weekly", json={"metric": "amount", "lang": "bn"}, headers=h)
+        assert client.get(f"/datasets/{ds}/weekly", headers=h).json()["lang"] == "bn"
+        m = _job(f"{ds}/build").json()["message"]
+        assert m["subject"].startswith("গত সপ্তাহে Amount ২৩% কমেছে")
+        assert "মোট ১,০৮০, আগের সপ্তাহে ছিল ১,৪০০।" in m["text"]
+        assert "Salt Lake: শুক্রবার ও শনিবার কোনও সারি নেই।" in m["text"]
+        bad = client.post(f"/datasets/{ds}/weekly", json={"metric": "amount", "lang": "xx"}, headers=h)
+        assert bad.status_code == 400
+
+
+def test_every_language_has_every_sentence():
+    fields = lambda s: set(re.findall(r"{(\w+)}", s))  # noqa: E731
+    for lang, text in weekly.TEXT.items():
+        assert text.keys() == weekly.TEXT["en"].keys()
+        for key, english in weekly.TEXT["en"].items():
+            if isinstance(english, list):
+                assert len(text[key]) == len(english)
+            else:
+                assert fields(text[key]) <= fields(english), (lang, key)
+    assert set(weekly.LANGUAGES) <= set(weekly.TEXT)
+
+
+@pytest.mark.parametrize("n,en,bn,hi", [
+    (500000, "500,000", "৫,০০,০০০", "5,00,000"), (12345678, "12,345,678", "১,২৩,৪৫,৬৭৮", "1,23,45,678"),
+    (-75330, "-75,330", "-৭৫,৩৩০", "-75,330"), (12.5, "12.50", "১২.৫০", "12.50"), (7, "7", "৭", "7"),
+])
+def test_numbers_are_grouped_the_indian_way(n, en, bn, hi):
+    assert [weekly._num(n, x) for x in ("en", "bn", "hi")] == [en, bn, hi]

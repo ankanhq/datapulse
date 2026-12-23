@@ -1682,6 +1682,7 @@ MAX_WEEKLY_PER_USER = 5
 
 class WeeklyRequest(BaseModel):
     metric: str
+    lang: str = "en"
 
 
 def _now_ist() -> datetime:
@@ -1713,7 +1714,9 @@ def _weekly_status(meta: dict) -> dict[str, Any]:
     row = db.get_weekly(meta["id"])
     choices = weekly.metric_choices(meta["schema"])
     out = {"available": True, "active": row is not None, "choices": choices,
-           "metric": row["metric"] if row else choices[0]["value"]}
+           "metric": row["metric"] if row else choices[0]["value"],
+           "languages": [{"value": k, "label": v} for k, v in weekly.LANGUAGES.items()],
+           "lang": (row["lang"] or "en") if row else None}
     if row:
         now = _now_ist()
         first = weekly.next_send(now)
@@ -1727,6 +1730,12 @@ def _check_metric(meta: dict, metric: str) -> str:
     if metric not in {c["value"] for c in weekly.metric_choices(meta["schema"])}:
         raise HTTPException(status_code=400, detail="That column isn't in this sheet. Pick another one.")
     return metric
+
+
+def _check_lang(lang: str) -> str:
+    if lang not in weekly.LANGUAGES:
+        raise HTTPException(status_code=400, detail="Rowmira doesn't write emails in that language yet.")
+    return lang
 
 
 @app.get("/datasets/{dataset_id}/weekly")
@@ -1746,7 +1755,7 @@ def turn_on_weekly(dataset_id: str, req: WeeklyRequest, user: str = Depends(requ
     if db.get_weekly(dataset_id) is None and db.count_weekly(user) >= MAX_WEEKLY_PER_USER:
         raise HTTPException(status_code=400, detail=f"You can have {MAX_WEEKLY_PER_USER} Monday emails. "
                                                     "Turn one off first.")
-    db.save_weekly(uuid.uuid4().hex, user, dataset_id, email, metric)
+    db.save_weekly(uuid.uuid4().hex, user, dataset_id, email, metric, _check_lang(req.lang))
     return _weekly_status(meta)
 
 
@@ -1758,7 +1767,8 @@ def turn_off_weekly(dataset_id: str, user: str = Depends(require_user)) -> dict[
 
 
 @app.get("/datasets/{dataset_id}/weekly/preview")
-def preview_weekly(dataset_id: str, metric: str, user: str = Depends(require_user)) -> dict[str, Any]:
+def preview_weekly(dataset_id: str, metric: str, lang: str = "en",
+                   user: str = Depends(require_user)) -> dict[str, Any]:
     """The email as it would look now. If last week is empty, use the latest week
     that has rows and say so, so there is something to judge."""
     meta = _weekly_meta(dataset_id, user)
@@ -1775,7 +1785,7 @@ def preview_weekly(dataset_id: str, metric: str, user: str = Depends(require_use
         if latest is not None:
             start = weekly.monday(latest)
             d = weekly.digest(cur, ds.table, ds.columns, metric, start)
-    mail = weekly.render(d, ds.name, _APP_ORIGIN, "#")
+    mail = weekly.render(d, ds.name, _APP_ORIGIN, "#", _check_lang(lang))
     return {"subject": mail["subject"], "html": mail["html"], "older_week": start != last}
 
 
@@ -1819,12 +1829,12 @@ def weekly_build(dataset_id: str, x_refresh_secret: Optional[str] = Header(None)
         if weekly.date_column(columns) is None:
             raise HTTPException(status_code=400, detail="The sheet no longer has a column of dates.")
         d = weekly.digest(_cursor(), table, columns, row["metric"], this_monday - timedelta(days=7))
-        mail = weekly.render(d, meta["name"], _APP_ORIGIN, stop)
+        mail = weekly.render(d, meta["name"], _APP_ORIGIN, stop, row["lang"])
     except HTTPException as exc:
         # Later runs try again. The last one tells the owner.
         if now.weekday() == 0 and now.hour < weekly.GIVE_UP_HOUR:
             return {"message": None, "retry": True}
-        mail = weekly.render_problem(str(exc.detail), meta["name"], _APP_ORIGIN, stop)
+        mail = weekly.render_problem(str(exc.detail), meta["name"], _APP_ORIGIN, stop, row["lang"])
     finally:
         with _lock:
             con.execute(f"DROP TABLE IF EXISTS {_qi(table)}")
