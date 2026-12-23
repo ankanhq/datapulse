@@ -35,6 +35,17 @@ def _q(sql: str) -> str:
     return sql.replace("?", "%s") if _backend == "postgres" else sql
 
 
+def _connect_postgres():
+    import psycopg  # lazy: only needed when a Postgres URL is configured
+
+    dsn = DATABASE_URL
+    for prefix in ("postgresql+psycopg://", "postgresql+psycopg2://", "postgres://"):
+        if dsn.startswith(prefix):
+            dsn = "postgresql://" + dsn.split("://", 1)[1]
+            break
+    return psycopg.connect(dsn, autocommit=True)
+
+
 def init_db() -> None:
     """Open the connection (idempotent) and create tables if needed."""
     global _conn, _backend
@@ -42,14 +53,7 @@ def init_db() -> None:
         if _conn is not None:
             return
         if DATABASE_URL and _is_postgres(DATABASE_URL):
-            import psycopg  # lazy: only needed when a Postgres URL is configured
-
-            dsn = DATABASE_URL
-            for prefix in ("postgresql+psycopg://", "postgresql+psycopg2://", "postgres://"):
-                if dsn.startswith(prefix):
-                    dsn = "postgresql://" + dsn.split("://", 1)[1]
-                    break
-            _conn = psycopg.connect(dsn, autocommit=True)
+            _conn = _connect_postgres()
             _backend = "postgres"
         else:
             path = DATABASE_URL
@@ -63,8 +67,22 @@ def init_db() -> None:
 
 
 def _exec(sql: str, params: tuple = ()):  # noqa: ANN001
+    global _conn
     with _lock:
-        return _conn.execute(_q(sql), params)
+        try:
+            return _conn.execute(_q(sql), params)
+        except Exception:
+            # Supabase drops idle connections and restarts after a pause. Open a
+            # new connection and try once more, but only if this one is dead.
+            if _backend != "postgres" or not _conn.closed:
+                raise
+            _conn = _connect_postgres()
+            return _conn.execute(_q(sql), params)
+
+
+def ping() -> None:
+    """Run a trivial query. Raises if the store can't be reached."""
+    _exec("SELECT 1").fetchone()
 
 
 def _create_tables() -> None:

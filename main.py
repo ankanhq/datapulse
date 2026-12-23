@@ -469,6 +469,17 @@ def root() -> dict[str, Any]:
     return {"message": "DataPulse API is running", "active_datasets": len(_registry)}
 
 
+@app.get("/health")
+def health() -> dict[str, str]:
+    """Check the API and its database. The keep-alive job calls this one because
+    the query also counts as activity for Supabase, which pauses idle projects."""
+    try:
+        db.ping()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=503, detail="The database can't be reached.") from exc
+    return {"status": "ok"}
+
+
 def _excel_to_csv(src_path: str) -> str:
     """Read the first sheet of an Excel file and write it to a temp CSV path.
 
@@ -1194,7 +1205,7 @@ def dataset_chart(
         # server-computed floats, safe to inline.
         sql = (
             f"SELECT LEAST({bins - 1}, CAST(FLOOR(({col} - {lo}) / {width}) AS INTEGER)) AS b, "
-            f"COUNT(*) AS count FROM {tbl}{where} WHERE {col} IS NOT NULL "
+            f"COUNT(*) AS count FROM {tbl}{_augment_where(where, f'{col} IS NOT NULL')} "
             f"GROUP BY b ORDER BY b"
         )
         counts = {int(b): int(c) for b, c in cur.execute(sql, params).fetchall()}

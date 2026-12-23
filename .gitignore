@@ -4,3 +4,8 @@ __pycache__/
 *.parquet
 .reports/
 .DS_Store
+
+# Local settings and keys
+.env
+.env.*
+!.env.example

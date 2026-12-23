@@ -977,3 +977,45 @@ def test_weak_correlation_is_flagged_all_clear(tmp_path):
     assert corr[0]["supporting_metrics"].get("all_clear") is True
     # why_it_matters must not contradict the "don't move together" claim
     assert "move together" not in corr[0]["why_it_matters"]
+
+
+def test_histogram_respects_filters():
+    # Regression: a filter plus the histogram's own NOT NULL check used to build
+    # "WHERE ... WHERE ..." and fail with a 500.
+    ds = _paste("region,amount\nN,1\nN,2\nS,3\nS,\nN,10\n", name="hist")
+    r = client.get(f"/datasets/{ds}/chart", params={
+        "chart_type": "numeric_histogram", "column": "amount",
+        "filters": '[{"col":"region","op":"eq","value":"N"}]',
+    })
+    assert r.status_code == 200, r.text
+    assert sum(b["count"] for b in r.json()["data"]) == 3
+
+
+def test_health_reports_database_state(monkeypatch):
+    import db
+
+    assert client.get("/health").json() == {"status": "ok"}
+
+    def down():
+        raise RuntimeError("no database")
+
+    monkeypatch.setattr(db, "ping", down)
+    assert client.get("/health").status_code == 503
+
+
+def test_dead_postgres_connection_is_replaced(monkeypatch):
+    import db
+
+    class Conn:
+        def __init__(self, closed):
+            self.closed = closed
+
+        def execute(self, sql, params=()):
+            if self.closed:
+                raise RuntimeError("connection is closed")
+            return "ok"
+
+    monkeypatch.setattr(db, "_backend", "postgres")
+    monkeypatch.setattr(db, "_conn", Conn(closed=True))
+    monkeypatch.setattr(db, "_connect_postgres", lambda: Conn(closed=False))
+    assert db._exec("SELECT 1") == "ok"
