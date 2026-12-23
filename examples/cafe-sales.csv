@@ -1,0 +1,2081 @@
+date,shop,item,amount
+2026-11-09,Park Street,Cold coffee,540
+2026-11-09,Park Street,Masala chai,80
+2026-11-09,Park Street,Egg roll,120
+2026-11-09,Park Street,Cold coffee,180
+2026-11-09,Park Street,Masala chai,120
+2026-11-09,Park Street,Fish fry,150
+2026-11-09,Park Street,Egg roll,360
+2026-11-09,Park Street,Fish fry,300
+2026-11-09,Park Street,Egg roll,120
+2026-11-09,Park Street,Fish fry,150
+2026-11-09,Park Street,Cold coffee,540
+2026-11-09,Park Street,Fish fry,300
+2026-11-09,Park Street,Egg roll,120
+2026-11-09,Park Street,Fish fry,300
+2026-11-09,Park Street,Fish fry,150
+2026-11-09,Salt Lake,Fish fry,450
+2026-11-09,Salt Lake,Masala chai,120
+2026-11-09,Salt Lake,Egg roll,120
+2026-11-09,Salt Lake,Egg roll,240
+2026-11-09,Salt Lake,Fish fry,150
+2026-11-09,Salt Lake,Fish fry,150
+2026-11-09,Salt Lake,Fish fry,450
+2026-11-09,Salt Lake,Fish fry,450
+2026-11-09,Salt Lake,Egg roll,240
+2026-11-09,Salt Lake,Masala chai,120
+2026-11-09,Salt Lake,Fish fry,300
+2026-11-09,Salt Lake,Masala chai,40
+2026-11-09,Salt Lake,Egg roll,240
+2026-11-09,Salt Lake,Fish fry,150
+2026-11-09,Salt Lake,Cold coffee,180
+2026-11-09,Salt Lake,Masala chai,120
+2026-11-09,Salt Lake,Fish fry,450
+2026-11-09,Salt Lake,Masala chai,120
+2026-11-09,Salt Lake,Fish fry,150
+2026-11-09,Salt Lake,Egg roll,120
+2026-11-09,Salt Lake,Masala chai,40
+2026-11-09,Gariahat,Masala chai,80
+2026-11-09,Gariahat,Egg roll,240
+2026-11-09,Gariahat,Masala chai,120
+2026-11-09,Gariahat,Fish fry,450
+2026-11-09,Gariahat,Egg roll,240
+2026-11-09,Gariahat,Cold coffee,180
+2026-11-09,Gariahat,Egg roll,240
+2026-11-09,Gariahat,Egg roll,120
+2026-11-09,Gariahat,Fish fry,150
+2026-11-09,Gariahat,Fish fry,300
+2026-11-09,Gariahat,Cold coffee,180
+2026-11-09,Gariahat,Fish fry,450
+2026-11-10,Park Street,Fish fry,450
+2026-11-10,Park Street,Fish fry,150
+2026-11-10,Park Street,Fish fry,300
+2026-11-10,Park Street,Fish fry,150
+2026-11-10,Park Street,Masala chai,120
+2026-11-10,Park Street,Cold coffee,360
+2026-11-10,Park Street,Egg roll,240
+2026-11-10,Park Street,Fish fry,150
+2026-11-10,Park Street,Fish fry,300
+2026-11-10,Park Street,Egg roll,240
+2026-11-10,Park Street,Cold coffee,360
+2026-11-10,Park Street,Cold coffee,360
+2026-11-10,Park Street,Egg roll,240
+2026-11-10,Park Street,Fish fry,300
+2026-11-10,Salt Lake,Masala chai,40
+2026-11-10,Salt Lake,Masala chai,40
+2026-11-10,Salt Lake,Cold coffee,180
+2026-11-10,Salt Lake,Cold coffee,180
+2026-11-10,Salt Lake,Egg roll,360
+2026-11-10,Salt Lake,Egg roll,360
+2026-11-10,Salt Lake,Cold coffee,540
+2026-11-10,Salt Lake,Masala chai,120
+2026-11-10,Salt Lake,Egg roll,240
+2026-11-10,Salt Lake,Cold coffee,180
+2026-11-10,Salt Lake,Fish fry,300
+2026-11-10,Salt Lake,Egg roll,240
+2026-11-10,Salt Lake,Egg roll,120
+2026-11-10,Salt Lake,Masala chai,80
+2026-11-10,Salt Lake,Masala chai,40
+2026-11-10,Salt Lake,Egg roll,240
+2026-11-10,Salt Lake,Masala chai,40
+2026-11-10,Salt Lake,Masala chai,40
+2026-11-10,Salt Lake,Masala chai,40
+2026-11-10,Salt Lake,Cold coffee,180
+2026-11-10,Gariahat,Egg roll,360
+2026-11-10,Gariahat,Egg roll,120
+2026-11-10,Gariahat,Masala chai,80
+2026-11-10,Gariahat,Egg roll,240
+2026-11-10,Gariahat,Cold coffee,360
+2026-11-10,Gariahat,Cold coffee,540
+2026-11-10,Gariahat,Masala chai,120
+2026-11-10,Gariahat,Cold coffee,360
+2026-11-10,Gariahat,Masala chai,40
+2026-11-10,Gariahat,Masala chai,40
+2026-11-10,Gariahat,Egg roll,240
+2026-11-11,Park Street,Masala chai,120
+2026-11-11,Park Street,Fish fry,300
+2026-11-11,Park Street,Egg roll,360
+2026-11-11,Park Street,Fish fry,300
+2026-11-11,Park Street,Masala chai,80
+2026-11-11,Park Street,Cold coffee,360
+2026-11-11,Park Street,Egg roll,120
+2026-11-11,Park Street,Masala chai,120
+2026-11-11,Park Street,Egg roll,240
+2026-11-11,Park Street,Cold coffee,180
+2026-11-11,Park Street,Masala chai,120
+2026-11-11,Park Street,Masala chai,120
+2026-11-11,Park Street,Masala chai,80
+2026-11-11,Park Street,Egg roll,120
+2026-11-11,Park Street,Egg roll,120
+2026-11-11,Salt Lake,Fish fry,150
+2026-11-11,Salt Lake,Masala chai,80
+2026-11-11,Salt Lake,Egg roll,360
+2026-11-11,Salt Lake,Cold coffee,180
+2026-11-11,Salt Lake,Egg roll,360
+2026-11-11,Salt Lake,Fish fry,450
+2026-11-11,Salt Lake,Masala chai,120
+2026-11-11,Salt Lake,Masala chai,40
+2026-11-11,Salt Lake,Cold coffee,180
+2026-11-11,Salt Lake,Cold coffee,360
+2026-11-11,Salt Lake,Fish fry,450
+2026-11-11,Salt Lake,Egg roll,120
+2026-11-11,Salt Lake,Fish fry,150
+2026-11-11,Salt Lake,Cold coffee,360
+2026-11-11,Salt Lake,Fish fry,150
+2026-11-11,Salt Lake,Cold coffee,540
+2026-11-11,Salt Lake,Masala chai,80
+2026-11-11,Salt Lake,Egg roll,240
+2026-11-11,Gariahat,Masala chai,80
+2026-11-11,Gariahat,Cold coffee,180
+2026-11-11,Gariahat,Cold coffee,540
+2026-11-11,Gariahat,Fish fry,450
+2026-11-11,Gariahat,Masala chai,80
+2026-11-11,Gariahat,Masala chai,40
+2026-11-11,Gariahat,Egg roll,360
+2026-11-11,Gariahat,Fish fry,300
+2026-11-11,Gariahat,Masala chai,40
+2026-11-11,Gariahat,Egg roll,240
+2026-11-11,Gariahat,Egg roll,120
+2026-11-12,Park Street,Fish fry,300
+2026-11-12,Park Street,Fish fry,300
+2026-11-12,Park Street,Cold coffee,540
+2026-11-12,Park Street,Egg roll,120
+2026-11-12,Park Street,Fish fry,150
+2026-11-12,Park Street,Cold coffee,360
+2026-11-12,Park Street,Masala chai,120
+2026-11-12,Park Street,Cold coffee,540
+2026-11-12,Park Street,Egg roll,240
+2026-11-12,Park Street,Fish fry,300
+2026-11-12,Park Street,Egg roll,120
+2026-11-12,Park Street,Cold coffee,540
+2026-11-12,Park Street,Cold coffee,540
+2026-11-12,Park Street,Fish fry,450
+2026-11-12,Park Street,Masala chai,120
+2026-11-12,Park Street,Fish fry,450
+2026-11-12,Salt Lake,Masala chai,80
+2026-11-12,Salt Lake,Egg roll,240
+2026-11-12,Salt Lake,Fish fry,450
+2026-11-12,Salt Lake,Fish fry,150
+2026-11-12,Salt Lake,Masala chai,40
+2026-11-12,Salt Lake,Egg roll,360
+2026-11-12,Salt Lake,Egg roll,240
+2026-11-12,Salt Lake,Fish fry,150
+2026-11-12,Salt Lake,Fish fry,450
+2026-11-12,Salt Lake,Cold coffee,180
+2026-11-12,Salt Lake,Masala chai,120
+2026-11-12,Salt Lake,Egg roll,240
+2026-11-12,Salt Lake,Fish fry,300
+2026-11-12,Salt Lake,Egg roll,240
+2026-11-12,Salt Lake,Cold coffee,540
+2026-11-12,Salt Lake,Cold coffee,540
+2026-11-12,Salt Lake,Cold coffee,360
+2026-11-12,Salt Lake,Cold coffee,180
+2026-11-12,Salt Lake,Egg roll,360
+2026-11-12,Salt Lake,Masala chai,120
+2026-11-12,Salt Lake,Cold coffee,180
+2026-11-12,Gariahat,Masala chai,120
+2026-11-12,Gariahat,Egg roll,360
+2026-11-12,Gariahat,Fish fry,450
+2026-11-12,Gariahat,Masala chai,120
+2026-11-12,Gariahat,Egg roll,240
+2026-11-12,Gariahat,Egg roll,240
+2026-11-12,Gariahat,Fish fry,150
+2026-11-12,Gariahat,Fish fry,450
+2026-11-12,Gariahat,Masala chai,80
+2026-11-12,Gariahat,Masala chai,80
+2026-11-12,Gariahat,Fish fry,300
+2026-11-13,Park Street,Cold coffee,360
+2026-11-13,Park Street,Egg roll,360
+2026-11-13,Park Street,Masala chai,120
+2026-11-13,Park Street,Fish fry,300
+2026-11-13,Park Street,Masala chai,120
+2026-11-13,Park Street,Cold coffee,180
+2026-11-13,Park Street,Cold coffee,360
+2026-11-13,Park Street,Fish fry,450
+2026-11-13,Park Street,Fish fry,150
+2026-11-13,Park Street,Fish fry,300
+2026-11-13,Park Street,Egg roll,360
+2026-11-13,Park Street,Masala chai,120
+2026-11-13,Park Street,Cold coffee,180
+2026-11-13,Park Street,Egg roll,120
+2026-11-13,Park Street,Fish fry,150
+2026-11-13,Salt Lake,Egg roll,240
+2026-11-13,Salt Lake,Fish fry,150
+2026-11-13,Salt Lake,Egg roll,120
+2026-11-13,Salt Lake,Cold coffee,180
+2026-11-13,Salt Lake,Cold coffee,360
+2026-11-13,Salt Lake,Cold coffee,180
+2026-11-13,Salt Lake,Fish fry,150
+2026-11-13,Salt Lake,Fish fry,450
+2026-11-13,Salt Lake,Egg roll,360
+2026-11-13,Salt Lake,Egg roll,360
+2026-11-13,Salt Lake,Masala chai,40
+2026-11-13,Salt Lake,Cold coffee,540
+2026-11-13,Salt Lake,Fish fry,450
+2026-11-13,Salt Lake,Cold coffee,540
+2026-11-13,Salt Lake,Egg roll,360
+2026-11-13,Salt Lake,Masala chai,40
+2026-11-13,Salt Lake,Egg roll,240
+2026-11-13,Salt Lake,Masala chai,120
+2026-11-13,Salt Lake,Cold coffee,360
+2026-11-13,Salt Lake,Egg roll,120
+2026-11-13,Salt Lake,Fish fry,450
+2026-11-13,Gariahat,Fish fry,300
+2026-11-13,Gariahat,Fish fry,150
+2026-11-13,Gariahat,Masala chai,40
+2026-11-13,Gariahat,Masala chai,40
+2026-11-13,Gariahat,Fish fry,450
+2026-11-13,Gariahat,Cold coffee,360
+2026-11-13,Gariahat,Egg roll,120
+2026-11-13,Gariahat,Egg roll,120
+2026-11-13,Gariahat,Cold coffee,180
+2026-11-13,Gariahat,Egg roll,360
+2026-11-13,Gariahat,Cold coffee,360
+2026-11-14,Park Street,Egg roll,240
+2026-11-14,Park Street,Masala chai,80
+2026-11-14,Park Street,Egg roll,360
+2026-11-14,Park Street,Egg roll,120
+2026-11-14,Park Street,Masala chai,120
+2026-11-14,Park Street,Fish fry,300
+2026-11-14,Park Street,Masala chai,120
+2026-11-14,Park Street,Cold coffee,540
+2026-11-14,Park Street,Egg roll,240
+2026-11-14,Park Street,Fish fry,300
+2026-11-14,Park Street,Fish fry,150
+2026-11-14,Park Street,Egg roll,240
+2026-11-14,Park Street,Cold coffee,540
+2026-11-14,Park Street,Cold coffee,540
+2026-11-14,Park Street,Fish fry,450
+2026-11-14,Park Street,Masala chai,80
+2026-11-14,Park Street,Cold coffee,180
+2026-11-14,Park Street,Cold coffee,360
+2026-11-14,Park Street,Egg roll,120
+2026-11-14,Park Street,Egg roll,360
+2026-11-14,Park Street,Cold coffee,360
+2026-11-14,Park Street,Egg roll,360
+2026-11-14,Salt Lake,Cold coffee,180
+2026-11-14,Salt Lake,Egg roll,360
+2026-11-14,Salt Lake,Fish fry,450
+2026-11-14,Salt Lake,Cold coffee,540
+2026-11-14,Salt Lake,Cold coffee,180
+2026-11-14,Salt Lake,Masala chai,120
+2026-11-14,Salt Lake,Egg roll,120
+2026-11-14,Salt Lake,Fish fry,150
+2026-11-14,Salt Lake,Fish fry,300
+2026-11-14,Salt Lake,Masala chai,120
+2026-11-14,Salt Lake,Masala chai,40
+2026-11-14,Salt Lake,Egg roll,240
+2026-11-14,Salt Lake,Masala chai,40
+2026-11-14,Salt Lake,Fish fry,450
+2026-11-14,Salt Lake,Fish fry,150
+2026-11-14,Salt Lake,Masala chai,80
+2026-11-14,Salt Lake,Egg roll,120
+2026-11-14,Salt Lake,Cold coffee,360
+2026-11-14,Salt Lake,Masala chai,80
+2026-11-14,Salt Lake,Fish fry,300
+2026-11-14,Salt Lake,Masala chai,80
+2026-11-14,Salt Lake,Egg roll,240
+2026-11-14,Salt Lake,Fish fry,450
+2026-11-14,Salt Lake,Cold coffee,180
+2026-11-14,Salt Lake,Masala chai,80
+2026-11-14,Gariahat,Egg roll,360
+2026-11-14,Gariahat,Fish fry,150
+2026-11-14,Gariahat,Egg roll,360
+2026-11-14,Gariahat,Cold coffee,540
+2026-11-14,Gariahat,Egg roll,240
+2026-11-14,Gariahat,Egg roll,360
+2026-11-14,Gariahat,Masala chai,40
+2026-11-14,Gariahat,Fish fry,150
+2026-11-14,Gariahat,Masala chai,120
+2026-11-14,Gariahat,Egg roll,120
+2026-11-14,Gariahat,Cold coffee,180
+2026-11-14,Gariahat,Cold coffee,180
+2026-11-14,Gariahat,Fish fry,300
+2026-11-14,Gariahat,Egg roll,360
+2026-11-14,Gariahat,Cold coffee,540
+2026-11-15,Park Street,Egg roll,360
+2026-11-15,Park Street,Cold coffee,180
+2026-11-15,Park Street,Egg roll,240
+2026-11-15,Park Street,Cold coffee,540
+2026-11-15,Park Street,Fish fry,450
+2026-11-15,Park Street,Fish fry,450
+2026-11-15,Park Street,Fish fry,150
+2026-11-15,Park Street,Egg roll,120
+2026-11-15,Park Street,Cold coffee,180
+2026-11-15,Park Street,Egg roll,360
+2026-11-15,Park Street,Cold coffee,540
+2026-11-15,Park Street,Fish fry,450
+2026-11-15,Park Street,Masala chai,40
+2026-11-15,Park Street,Egg roll,120
+2026-11-15,Park Street,Masala chai,80
+2026-11-15,Park Street,Masala chai,120
+2026-11-15,Park Street,Fish fry,300
+2026-11-15,Park Street,Masala chai,120
+2026-11-15,Park Street,Masala chai,40
+2026-11-15,Park Street,Cold coffee,180
+2026-11-15,Park Street,Egg roll,240
+2026-11-15,Park Street,Egg roll,240
+2026-11-15,Salt Lake,Egg roll,360
+2026-11-15,Salt Lake,Fish fry,300
+2026-11-15,Salt Lake,Fish fry,450
+2026-11-15,Salt Lake,Cold coffee,180
+2026-11-15,Salt Lake,Egg roll,240
+2026-11-15,Salt Lake,Egg roll,360
+2026-11-15,Salt Lake,Egg roll,120
+2026-11-15,Salt Lake,Cold coffee,180
+2026-11-15,Salt Lake,Egg roll,240
+2026-11-15,Salt Lake,Fish fry,450
+2026-11-15,Salt Lake,Masala chai,40
+2026-11-15,Salt Lake,Fish fry,450
+2026-11-15,Salt Lake,Masala chai,40
+2026-11-15,Salt Lake,Egg roll,240
+2026-11-15,Salt Lake,Masala chai,80
+2026-11-15,Salt Lake,Fish fry,150
+2026-11-15,Salt Lake,Masala chai,120
+2026-11-15,Salt Lake,Egg roll,240
+2026-11-15,Salt Lake,Cold coffee,540
+2026-11-15,Salt Lake,Masala chai,40
+2026-11-15,Salt Lake,Cold coffee,360
+2026-11-15,Salt Lake,Fish fry,450
+2026-11-15,Salt Lake,Cold coffee,180
+2026-11-15,Salt Lake,Masala chai,40
+2026-11-15,Gariahat,Cold coffee,180
+2026-11-15,Gariahat,Egg roll,360
+2026-11-15,Gariahat,Fish fry,450
+2026-11-15,Gariahat,Cold coffee,540
+2026-11-15,Gariahat,Cold coffee,360
+2026-11-15,Gariahat,Masala chai,40
+2026-11-15,Gariahat,Egg roll,360
+2026-11-15,Gariahat,Cold coffee,180
+2026-11-15,Gariahat,Egg roll,360
+2026-11-15,Gariahat,Fish fry,150
+2026-11-15,Gariahat,Masala chai,120
+2026-11-15,Gariahat,Fish fry,450
+2026-11-15,Gariahat,Fish fry,150
+2026-11-15,Gariahat,Fish fry,450
+2026-11-15,Gariahat,Fish fry,300
+2026-11-15,Gariahat,Fish fry,450
+2026-11-15,Gariahat,Cold coffee,540
+2026-11-16,Park Street,Egg roll,240
+2026-11-16,Park Street,Masala chai,40
+2026-11-16,Park Street,Cold coffee,540
+2026-11-16,Park Street,Egg roll,120
+2026-11-16,Park Street,Egg roll,360
+2026-11-16,Park Street,Egg roll,360
+2026-11-16,Park Street,Cold coffee,540
+2026-11-16,Park Street,Fish fry,150
+2026-11-16,Park Street,Cold coffee,540
+2026-11-16,Park Street,Egg roll,360
+2026-11-16,Park Street,Egg roll,240
+2026-11-16,Park Street,Cold coffee,360
+2026-11-16,Park Street,Masala chai,80
+2026-11-16,Park Street,Egg roll,360
+2026-11-16,Salt Lake,Fish fry,450
+2026-11-16,Salt Lake,Cold coffee,180
+2026-11-16,Salt Lake,Fish fry,300
+2026-11-16,Salt Lake,Cold coffee,180
+2026-11-16,Salt Lake,Fish fry,450
+2026-11-16,Salt Lake,Fish fry,150
+2026-11-16,Salt Lake,Egg roll,240
+2026-11-16,Salt Lake,Cold coffee,360
+2026-11-16,Salt Lake,Cold coffee,360
+2026-11-16,Salt Lake,Egg roll,360
+2026-11-16,Salt Lake,Egg roll,120
+2026-11-16,Salt Lake,Egg roll,360
+2026-11-16,Salt Lake,Cold coffee,180
+2026-11-16,Salt Lake,Cold coffee,180
+2026-11-16,Salt Lake,Fish fry,450
+2026-11-16,Salt Lake,Masala chai,40
+2026-11-16,Salt Lake,Cold coffee,540
+2026-11-16,Salt Lake,Fish fry,450
+2026-11-16,Salt Lake,Egg roll,360
+2026-11-16,Gariahat,Cold coffee,540
+2026-11-16,Gariahat,Cold coffee,180
+2026-11-16,Gariahat,Egg roll,240
+2026-11-16,Gariahat,Egg roll,120
+2026-11-16,Gariahat,Fish fry,450
+2026-11-16,Gariahat,Fish fry,450
+2026-11-16,Gariahat,Fish fry,150
+2026-11-16,Gariahat,Cold coffee,540
+2026-11-16,Gariahat,Cold coffee,540
+2026-11-16,Gariahat,Cold coffee,180
+2026-11-16,Gariahat,Cold coffee,360
+2026-11-17,Park Street,Masala chai,80
+2026-11-17,Park Street,Fish fry,150
+2026-11-17,Park Street,Fish fry,450
+2026-11-17,Park Street,Masala chai,40
+2026-11-17,Park Street,Masala chai,40
+2026-11-17,Park Street,Masala chai,120
+2026-11-17,Park Street,Cold coffee,540
+2026-11-17,Park Street,Egg roll,240
+2026-11-17,Park Street,Masala chai,80
+2026-11-17,Park Street,Egg roll,240
+2026-11-17,Park Street,Egg roll,240
+2026-11-17,Park Street,Fish fry,300
+2026-11-17,Park Street,Egg roll,360
+2026-11-17,Park Street,Masala chai,120
+2026-11-17,Park Street,Fish fry,300
+2026-11-17,Park Street,Fish fry,450
+2026-11-17,Salt Lake,Cold coffee,180
+2026-11-17,Salt Lake,Fish fry,450
+2026-11-17,Salt Lake,Egg roll,120
+2026-11-17,Salt Lake,Masala chai,40
+2026-11-17,Salt Lake,Fish fry,150
+2026-11-17,Salt Lake,Cold coffee,180
+2026-11-17,Salt Lake,Cold coffee,540
+2026-11-17,Salt Lake,Egg roll,120
+2026-11-17,Salt Lake,Egg roll,240
+2026-11-17,Salt Lake,Masala chai,80
+2026-11-17,Salt Lake,Egg roll,360
+2026-11-17,Salt Lake,Masala chai,120
+2026-11-17,Salt Lake,Masala chai,80
+2026-11-17,Salt Lake,Cold coffee,360
+2026-11-17,Salt Lake,Cold coffee,180
+2026-11-17,Salt Lake,Egg roll,120
+2026-11-17,Salt Lake,Masala chai,40
+2026-11-17,Salt Lake,Masala chai,40
+2026-11-17,Gariahat,Cold coffee,540
+2026-11-17,Gariahat,Egg roll,240
+2026-11-17,Gariahat,Fish fry,450
+2026-11-17,Gariahat,Fish fry,450
+2026-11-17,Gariahat,Egg roll,120
+2026-11-17,Gariahat,Fish fry,300
+2026-11-17,Gariahat,Cold coffee,360
+2026-11-17,Gariahat,Egg roll,240
+2026-11-17,Gariahat,Fish fry,450
+2026-11-17,Gariahat,Masala chai,120
+2026-11-17,Gariahat,Cold coffee,360
+2026-11-18,Park Street,Masala chai,80
+2026-11-18,Park Street,Egg roll,120
+2026-11-18,Park Street,Cold coffee,360
+2026-11-18,Park Street,Cold coffee,180
+2026-11-18,Park Street,Egg roll,240
+2026-11-18,Park Street,Masala chai,120
+2026-11-18,Park Street,Fish fry,300
+2026-11-18,Park Street,Fish fry,300
+2026-11-18,Park Street,Fish fry,300
+2026-11-18,Park Street,Cold coffee,360
+2026-11-18,Park Street,Masala chai,120
+2026-11-18,Park Street,Cold coffee,540
+2026-11-18,Park Street,Masala chai,80
+2026-11-18,Park Street,Fish fry,150
+2026-11-18,Salt Lake,Egg roll,240
+2026-11-18,Salt Lake,Fish fry,150
+2026-11-18,Salt Lake,Fish fry,450
+2026-11-18,Salt Lake,Cold coffee,540
+2026-11-18,Salt Lake,Egg roll,360
+2026-11-18,Salt Lake,Egg roll,240
+2026-11-18,Salt Lake,Egg roll,360
+2026-11-18,Salt Lake,Fish fry,300
+2026-11-18,Salt Lake,Masala chai,80
+2026-11-18,Salt Lake,Cold coffee,360
+2026-11-18,Salt Lake,Cold coffee,540
+2026-11-18,Salt Lake,Masala chai,80
+2026-11-18,Salt Lake,Masala chai,120
+2026-11-18,Salt Lake,Fish fry,150
+2026-11-18,Salt Lake,Egg roll,240
+2026-11-18,Salt Lake,Fish fry,150
+2026-11-18,Salt Lake,Fish fry,450
+2026-11-18,Salt Lake,Masala chai,120
+2026-11-18,Salt Lake,Egg roll,240
+2026-11-18,Salt Lake,Masala chai,120
+2026-11-18,Gariahat,Cold coffee,540
+2026-11-18,Gariahat,Masala chai,80
+2026-11-18,Gariahat,Egg roll,360
+2026-11-18,Gariahat,Egg roll,120
+2026-11-18,Gariahat,Masala chai,120
+2026-11-18,Gariahat,Fish fry,150
+2026-11-18,Gariahat,Cold coffee,180
+2026-11-18,Gariahat,Egg roll,240
+2026-11-18,Gariahat,Egg roll,240
+2026-11-18,Gariahat,Fish fry,300
+2026-11-18,Gariahat,Egg roll,240
+2026-11-19,Park Street,Cold coffee,180
+2026-11-19,Park Street,Masala chai,40
+2026-11-19,Park Street,Egg roll,120
+2026-11-19,Park Street,Masala chai,120
+2026-11-19,Park Street,Cold coffee,540
+2026-11-19,Park Street,Egg roll,120
+2026-11-19,Park Street,Egg roll,120
+2026-11-19,Park Street,Egg roll,360
+2026-11-19,Park Street,Egg roll,120
+2026-11-19,Park Street,Cold coffee,540
+2026-11-19,Park Street,Masala chai,80
+2026-11-19,Park Street,Fish fry,300
+2026-11-19,Park Street,Masala chai,120
+2026-11-19,Park Street,Egg roll,360
+2026-11-19,Park Street,Fish fry,450
+2026-11-19,Park Street,Cold coffee,540
+2026-11-19,Salt Lake,Cold coffee,180
+2026-11-19,Salt Lake,Fish fry,450
+2026-11-19,Salt Lake,Cold coffee,360
+2026-11-19,Salt Lake,Cold coffee,180
+2026-11-19,Salt Lake,Egg roll,120
+2026-11-19,Salt Lake,Masala chai,120
+2026-11-19,Salt Lake,Masala chai,80
+2026-11-19,Salt Lake,Cold coffee,540
+2026-11-19,Salt Lake,Cold coffee,180
+2026-11-19,Salt Lake,Masala chai,120
+2026-11-19,Salt Lake,Masala chai,120
+2026-11-19,Salt Lake,Masala chai,120
+2026-11-19,Salt Lake,Cold coffee,180
+2026-11-19,Salt Lake,Egg roll,120
+2026-11-19,Salt Lake,Egg roll,360
+2026-11-19,Salt Lake,Masala chai,120
+2026-11-19,Salt Lake,Masala chai,80
+2026-11-19,Salt Lake,Fish fry,450
+2026-11-19,Salt Lake,Masala chai,40
+2026-11-19,Gariahat,Fish fry,300
+2026-11-19,Gariahat,Cold coffee,360
+2026-11-19,Gariahat,Masala chai,120
+2026-11-19,Gariahat,Fish fry,450
+2026-11-19,Gariahat,Fish fry,450
+2026-11-19,Gariahat,Cold coffee,180
+2026-11-19,Gariahat,Egg roll,120
+2026-11-19,Gariahat,Masala chai,120
+2026-11-19,Gariahat,Egg roll,360
+2026-11-19,Gariahat,Egg roll,360
+2026-11-19,Gariahat,Egg roll,360
+2026-11-19,Gariahat,Cold coffee,540
+2026-11-20,Park Street,Fish fry,150
+2026-11-20,Park Street,Cold coffee,540
+2026-11-20,Park Street,Masala chai,120
+2026-11-20,Park Street,Cold coffee,540
+2026-11-20,Park Street,Cold coffee,360
+2026-11-20,Park Street,Fish fry,150
+2026-11-20,Park Street,Egg roll,120
+2026-11-20,Park Street,Fish fry,450
+2026-11-20,Park Street,Masala chai,80
+2026-11-20,Park Street,Fish fry,150
+2026-11-20,Park Street,Cold coffee,360
+2026-11-20,Park Street,Fish fry,450
+2026-11-20,Park Street,Egg roll,360
+2026-11-20,Park Street,Masala chai,120
+2026-11-20,Park Street,Fish fry,450
+2026-11-20,Park Street,Egg roll,240
+2026-11-20,Salt Lake,Egg roll,120
+2026-11-20,Salt Lake,Fish fry,450
+2026-11-20,Salt Lake,Cold coffee,180
+2026-11-20,Salt Lake,Egg roll,360
+2026-11-20,Salt Lake,Masala chai,120
+2026-11-20,Salt Lake,Fish fry,150
+2026-11-20,Salt Lake,Egg roll,240
+2026-11-20,Salt Lake,Masala chai,120
+2026-11-20,Salt Lake,Masala chai,80
+2026-11-20,Salt Lake,Fish fry,450
+2026-11-20,Salt Lake,Cold coffee,360
+2026-11-20,Salt Lake,Masala chai,80
+2026-11-20,Salt Lake,Fish fry,150
+2026-11-20,Salt Lake,Cold coffee,540
+2026-11-20,Salt Lake,Fish fry,450
+2026-11-20,Salt Lake,Masala chai,120
+2026-11-20,Salt Lake,Masala chai,120
+2026-11-20,Salt Lake,Masala chai,40
+2026-11-20,Salt Lake,Fish fry,300
+2026-11-20,Salt Lake,Cold coffee,540
+2026-11-20,Salt Lake,Fish fry,450
+2026-11-20,Gariahat,Masala chai,120
+2026-11-20,Gariahat,Egg roll,360
+2026-11-20,Gariahat,Masala chai,80
+2026-11-20,Gariahat,Egg roll,120
+2026-11-20,Gariahat,Fish fry,150
+2026-11-20,Gariahat,Egg roll,240
+2026-11-20,Gariahat,Egg roll,120
+2026-11-20,Gariahat,Masala chai,120
+2026-11-20,Gariahat,Masala chai,80
+2026-11-20,Gariahat,Masala chai,80
+2026-11-21,Park Street,Egg roll,360
+2026-11-21,Park Street,Cold coffee,540
+2026-11-21,Park Street,Cold coffee,540
+2026-11-21,Park Street,Egg roll,360
+2026-11-21,Park Street,Cold coffee,540
+2026-11-21,Park Street,Masala chai,80
+2026-11-21,Park Street,Fish fry,150
+2026-11-21,Park Street,Egg roll,240
+2026-11-21,Park Street,Cold coffee,540
+2026-11-21,Park Street,Masala chai,80
+2026-11-21,Park Street,Fish fry,150
+2026-11-21,Park Street,Fish fry,300
+2026-11-21,Park Street,Fish fry,300
+2026-11-21,Park Street,Cold coffee,360
+2026-11-21,Park Street,Egg roll,120
+2026-11-21,Park Street,Masala chai,80
+2026-11-21,Park Street,Fish fry,150
+2026-11-21,Park Street,Masala chai,120
+2026-11-21,Park Street,Fish fry,300
+2026-11-21,Park Street,Cold coffee,180
+2026-11-21,Salt Lake,Egg roll,120
+2026-11-21,Salt Lake,Masala chai,120
+2026-11-21,Salt Lake,Cold coffee,540
+2026-11-21,Salt Lake,Fish fry,450
+2026-11-21,Salt Lake,Egg roll,120
+2026-11-21,Salt Lake,Masala chai,80
+2026-11-21,Salt Lake,Fish fry,300
+2026-11-21,Salt Lake,Egg roll,120
+2026-11-21,Salt Lake,Cold coffee,180
+2026-11-21,Salt Lake,Masala chai,80
+2026-11-21,Salt Lake,Masala chai,40
+2026-11-21,Salt Lake,Fish fry,300
+2026-11-21,Salt Lake,Masala chai,40
+2026-11-21,Salt Lake,Cold coffee,360
+2026-11-21,Salt Lake,Fish fry,300
+2026-11-21,Salt Lake,Fish fry,300
+2026-11-21,Salt Lake,Fish fry,150
+2026-11-21,Salt Lake,Egg roll,240
+2026-11-21,Salt Lake,Fish fry,450
+2026-11-21,Salt Lake,Cold coffee,180
+2026-11-21,Salt Lake,Cold coffee,180
+2026-11-21,Salt Lake,Masala chai,120
+2026-11-21,Salt Lake,Fish fry,300
+2026-11-21,Salt Lake,Cold coffee,360
+2026-11-21,Gariahat,Masala chai,120
+2026-11-21,Gariahat,Masala chai,120
+2026-11-21,Gariahat,Egg roll,360
+2026-11-21,Gariahat,Masala chai,120
+2026-11-21,Gariahat,Egg roll,240
+2026-11-21,Gariahat,Fish fry,300
+2026-11-21,Gariahat,Cold coffee,360
+2026-11-21,Gariahat,Egg roll,240
+2026-11-21,Gariahat,Masala chai,80
+2026-11-21,Gariahat,Masala chai,120
+2026-11-21,Gariahat,Fish fry,150
+2026-11-21,Gariahat,Fish fry,450
+2026-11-21,Gariahat,Masala chai,80
+2026-11-21,Gariahat,Fish fry,150
+2026-11-21,Gariahat,Egg roll,120
+2026-11-22,Park Street,Cold coffee,360
+2026-11-22,Park Street,Masala chai,80
+2026-11-22,Park Street,Fish fry,450
+2026-11-22,Park Street,Masala chai,120
+2026-11-22,Park Street,Egg roll,360
+2026-11-22,Park Street,Masala chai,40
+2026-11-22,Park Street,Masala chai,80
+2026-11-22,Park Street,Fish fry,450
+2026-11-22,Park Street,Egg roll,240
+2026-11-22,Park Street,Masala chai,40
+2026-11-22,Park Street,Egg roll,240
+2026-11-22,Park Street,Cold coffee,540
+2026-11-22,Park Street,Masala chai,120
+2026-11-22,Park Street,Egg roll,120
+2026-11-22,Park Street,Fish fry,450
+2026-11-22,Park Street,Cold coffee,180
+2026-11-22,Park Street,Fish fry,300
+2026-11-22,Park Street,Fish fry,300
+2026-11-22,Park Street,Egg roll,120
+2026-11-22,Park Street,Cold coffee,360
+2026-11-22,Park Street,Fish fry,150
+2026-11-22,Salt Lake,Fish fry,150
+2026-11-22,Salt Lake,Fish fry,450
+2026-11-22,Salt Lake,Cold coffee,540
+2026-11-22,Salt Lake,Masala chai,120
+2026-11-22,Salt Lake,Masala chai,120
+2026-11-22,Salt Lake,Masala chai,40
+2026-11-22,Salt Lake,Egg roll,360
+2026-11-22,Salt Lake,Fish fry,300
+2026-11-22,Salt Lake,Egg roll,360
+2026-11-22,Salt Lake,Fish fry,300
+2026-11-22,Salt Lake,Egg roll,120
+2026-11-22,Salt Lake,Egg roll,360
+2026-11-22,Salt Lake,Masala chai,40
+2026-11-22,Salt Lake,Masala chai,40
+2026-11-22,Salt Lake,Cold coffee,360
+2026-11-22,Salt Lake,Egg roll,360
+2026-11-22,Salt Lake,Egg roll,360
+2026-11-22,Salt Lake,Fish fry,150
+2026-11-22,Salt Lake,Egg roll,240
+2026-11-22,Salt Lake,Masala chai,120
+2026-11-22,Salt Lake,Cold coffee,180
+2026-11-22,Salt Lake,Fish fry,450
+2026-11-22,Salt Lake,Fish fry,150
+2026-11-22,Salt Lake,Masala chai,40
+2026-11-22,Salt Lake,Fish fry,450
+2026-11-22,Salt Lake,Egg roll,360
+2026-11-22,Salt Lake,Egg roll,360
+2026-11-22,Gariahat,Fish fry,150
+2026-11-22,Gariahat,Cold coffee,180
+2026-11-22,Gariahat,Egg roll,360
+2026-11-22,Gariahat,Cold coffee,180
+2026-11-22,Gariahat,Fish fry,150
+2026-11-22,Gariahat,Cold coffee,540
+2026-11-22,Gariahat,Fish fry,300
+2026-11-22,Gariahat,Fish fry,300
+2026-11-22,Gariahat,Masala chai,40
+2026-11-22,Gariahat,Cold coffee,540
+2026-11-22,Gariahat,Fish fry,300
+2026-11-22,Gariahat,Fish fry,450
+2026-11-22,Gariahat,Fish fry,150
+2026-11-22,Gariahat,Cold coffee,540
+2026-11-23,Park Street,Fish fry,150
+2026-11-23,Park Street,Fish fry,150
+2026-11-23,Park Street,Fish fry,450
+2026-11-23,Park Street,Cold coffee,540
+2026-11-23,Park Street,Masala chai,120
+2026-11-23,Park Street,Cold coffee,360
+2026-11-23,Park Street,Masala chai,80
+2026-11-23,Park Street,Masala chai,120
+2026-11-23,Park Street,Masala chai,80
+2026-11-23,Park Street,Cold coffee,540
+2026-11-23,Park Street,Egg roll,360
+2026-11-23,Park Street,Egg roll,240
+2026-11-23,Park Street,Fish fry,450
+2026-11-23,Park Street,Fish fry,300
+2026-11-23,Park Street,Cold coffee,360
+2026-11-23,Park Street,Egg roll,240
+2026-11-23,Park Street,Egg roll,360
+2026-11-23,Salt Lake,Fish fry,150
+2026-11-23,Salt Lake,Egg roll,360
+2026-11-23,Salt Lake,Masala chai,80
+2026-11-23,Salt Lake,Egg roll,360
+2026-11-23,Salt Lake,Masala chai,40
+2026-11-23,Salt Lake,Egg roll,120
+2026-11-23,Salt Lake,Cold coffee,540
+2026-11-23,Salt Lake,Masala chai,40
+2026-11-23,Salt Lake,Masala chai,120
+2026-11-23,Salt Lake,Cold coffee,180
+2026-11-23,Salt Lake,Egg roll,360
+2026-11-23,Salt Lake,Egg roll,360
+2026-11-23,Salt Lake,Egg roll,120
+2026-11-23,Salt Lake,Cold coffee,360
+2026-11-23,Salt Lake,Egg roll,360
+2026-11-23,Salt Lake,Fish fry,150
+2026-11-23,Salt Lake,Fish fry,150
+2026-11-23,Salt Lake,Cold coffee,360
+2026-11-23,Salt Lake,Masala chai,80
+2026-11-23,Gariahat,Masala chai,40
+2026-11-23,Gariahat,Cold coffee,360
+2026-11-23,Gariahat,Masala chai,80
+2026-11-23,Gariahat,Masala chai,120
+2026-11-23,Gariahat,Fish fry,300
+2026-11-23,Gariahat,Fish fry,150
+2026-11-23,Gariahat,Fish fry,150
+2026-11-23,Gariahat,Masala chai,40
+2026-11-23,Gariahat,Egg roll,240
+2026-11-23,Gariahat,Fish fry,300
+2026-11-23,Gariahat,Egg roll,240
+2026-11-23,Gariahat,Masala chai,40
+2026-11-24,Park Street,Egg roll,240
+2026-11-24,Park Street,Cold coffee,540
+2026-11-24,Park Street,Egg roll,360
+2026-11-24,Park Street,Egg roll,360
+2026-11-24,Park Street,Cold coffee,540
+2026-11-24,Park Street,Fish fry,300
+2026-11-24,Park Street,Masala chai,120
+2026-11-24,Park Street,Cold coffee,540
+2026-11-24,Park Street,Fish fry,150
+2026-11-24,Park Street,Egg roll,120
+2026-11-24,Park Street,Egg roll,240
+2026-11-24,Park Street,Egg roll,120
+2026-11-24,Park Street,Egg roll,120
+2026-11-24,Park Street,Masala chai,80
+2026-11-24,Park Street,Egg roll,120
+2026-11-24,Park Street,Egg roll,360
+2026-11-24,Salt Lake,Masala chai,80
+2026-11-24,Salt Lake,Cold coffee,360
+2026-11-24,Salt Lake,Masala chai,40
+2026-11-24,Salt Lake,Masala chai,80
+2026-11-24,Salt Lake,Egg roll,240
+2026-11-24,Salt Lake,Egg roll,240
+2026-11-24,Salt Lake,Cold coffee,180
+2026-11-24,Salt Lake,Egg roll,120
+2026-11-24,Salt Lake,Fish fry,300
+2026-11-24,Salt Lake,Masala chai,120
+2026-11-24,Salt Lake,Fish fry,150
+2026-11-24,Salt Lake,Egg roll,240
+2026-11-24,Salt Lake,Cold coffee,360
+2026-11-24,Salt Lake,Cold coffee,360
+2026-11-24,Salt Lake,Masala chai,120
+2026-11-24,Salt Lake,Masala chai,80
+2026-11-24,Salt Lake,Egg roll,360
+2026-11-24,Salt Lake,Masala chai,120
+2026-11-24,Gariahat,Fish fry,450
+2026-11-24,Gariahat,Masala chai,80
+2026-11-24,Gariahat,Fish fry,150
+2026-11-24,Gariahat,Masala chai,80
+2026-11-24,Gariahat,Cold coffee,180
+2026-11-24,Gariahat,Cold coffee,360
+2026-11-24,Gariahat,Fish fry,300
+2026-11-24,Gariahat,Egg roll,360
+2026-11-24,Gariahat,Masala chai,40
+2026-11-24,Gariahat,Fish fry,300
+2026-11-24,Gariahat,Masala chai,120
+2026-11-24,Gariahat,Egg roll,120
+2026-11-24,Gariahat,Masala chai,40
+2026-11-25,Park Street,Egg roll,360
+2026-11-25,Park Street,Egg roll,360
+2026-11-25,Park Street,Fish fry,150
+2026-11-25,Park Street,Egg roll,240
+2026-11-25,Park Street,Masala chai,120
+2026-11-25,Park Street,Masala chai,40
+2026-11-25,Park Street,Cold coffee,540
+2026-11-25,Park Street,Cold coffee,180
+2026-11-25,Park Street,Cold coffee,540
+2026-11-25,Park Street,Cold coffee,360
+2026-11-25,Park Street,Cold coffee,540
+2026-11-25,Park Street,Egg roll,120
+2026-11-25,Park Street,Fish fry,300
+2026-11-25,Park Street,Cold coffee,540
+2026-11-25,Salt Lake,Fish fry,450
+2026-11-25,Salt Lake,Egg roll,360
+2026-11-25,Salt Lake,Masala chai,40
+2026-11-25,Salt Lake,Masala chai,120
+2026-11-25,Salt Lake,Fish fry,300
+2026-11-25,Salt Lake,Egg roll,240
+2026-11-25,Salt Lake,Egg roll,360
+2026-11-25,Salt Lake,Masala chai,120
+2026-11-25,Salt Lake,Masala chai,120
+2026-11-25,Salt Lake,Cold coffee,540
+2026-11-25,Salt Lake,Egg roll,240
+2026-11-25,Salt Lake,Fish fry,450
+2026-11-25,Salt Lake,Masala chai,120
+2026-11-25,Salt Lake,Egg roll,120
+2026-11-25,Salt Lake,Cold coffee,180
+2026-11-25,Salt Lake,Fish fry,150
+2026-11-25,Salt Lake,Egg roll,240
+2026-11-25,Salt Lake,Egg roll,240
+2026-11-25,Salt Lake,Masala chai,120
+2026-11-25,Salt Lake,Masala chai,120
+2026-11-25,Salt Lake,Fish fry,150
+2026-11-25,Gariahat,Masala chai,120
+2026-11-25,Gariahat,Masala chai,40
+2026-11-25,Gariahat,Egg roll,120
+2026-11-25,Gariahat,Cold coffee,360
+2026-11-25,Gariahat,Egg roll,240
+2026-11-25,Gariahat,Fish fry,300
+2026-11-25,Gariahat,Cold coffee,180
+2026-11-25,Gariahat,Fish fry,300
+2026-11-25,Gariahat,Cold coffee,180
+2026-11-25,Gariahat,Fish fry,300
+2026-11-25,Gariahat,Masala chai,120
+2026-11-26,Park Street,Masala chai,40
+2026-11-26,Park Street,Egg roll,240
+2026-11-26,Park Street,Egg roll,360
+2026-11-26,Park Street,Fish fry,450
+2026-11-26,Park Street,Fish fry,300
+2026-11-26,Park Street,Masala chai,120
+2026-11-26,Park Street,Masala chai,80
+2026-11-26,Park Street,Masala chai,40
+2026-11-26,Park Street,Egg roll,120
+2026-11-26,Park Street,Egg roll,240
+2026-11-26,Park Street,Egg roll,240
+2026-11-26,Park Street,Fish fry,150
+2026-11-26,Park Street,Masala chai,40
+2026-11-26,Park Street,Fish fry,450
+2026-11-26,Park Street,Masala chai,120
+2026-11-26,Park Street,Egg roll,360
+2026-11-26,Salt Lake,Masala chai,120
+2026-11-26,Salt Lake,Fish fry,450
+2026-11-26,Salt Lake,Egg roll,120
+2026-11-26,Salt Lake,Masala chai,120
+2026-11-26,Salt Lake,Egg roll,120
+2026-11-26,Salt Lake,Cold coffee,540
+2026-11-26,Salt Lake,Fish fry,300
+2026-11-26,Salt Lake,Cold coffee,360
+2026-11-26,Salt Lake,Cold coffee,540
+2026-11-26,Salt Lake,Fish fry,300
+2026-11-26,Salt Lake,Fish fry,300
+2026-11-26,Salt Lake,Masala chai,40
+2026-11-26,Salt Lake,Cold coffee,540
+2026-11-26,Salt Lake,Cold coffee,180
+2026-11-26,Salt Lake,Egg roll,240
+2026-11-26,Salt Lake,Egg roll,120
+2026-11-26,Salt Lake,Masala chai,120
+2026-11-26,Salt Lake,Cold coffee,360
+2026-11-26,Salt Lake,Fish fry,300
+2026-11-26,Salt Lake,Egg roll,360
+2026-11-26,Gariahat,Egg roll,360
+2026-11-26,Gariahat,Egg roll,360
+2026-11-26,Gariahat,Cold coffee,540
+2026-11-26,Gariahat,Cold coffee,180
+2026-11-26,Gariahat,Fish fry,150
+2026-11-26,Gariahat,Cold coffee,540
+2026-11-26,Gariahat,Egg roll,360
+2026-11-26,Gariahat,Fish fry,150
+2026-11-26,Gariahat,Egg roll,240
+2026-11-26,Gariahat,Fish fry,450
+2026-11-27,Park Street,Cold coffee,360
+2026-11-27,Park Street,Masala chai,80
+2026-11-27,Park Street,Egg roll,240
+2026-11-27,Park Street,Fish fry,300
+2026-11-27,Park Street,Cold coffee,180
+2026-11-27,Park Street,Egg roll,360
+2026-11-27,Park Street,Egg roll,240
+2026-11-27,Park Street,Cold coffee,540
+2026-11-27,Park Street,Egg roll,120
+2026-11-27,Park Street,Cold coffee,180
+2026-11-27,Park Street,Egg roll,360
+2026-11-27,Park Street,Masala chai,80
+2026-11-27,Park Street,Fish fry,450
+2026-11-27,Park Street,Egg roll,360
+2026-11-27,Park Street,Egg roll,240
+2026-11-27,Salt Lake,Egg roll,360
+2026-11-27,Salt Lake,Fish fry,300
+2026-11-27,Salt Lake,Fish fry,150
+2026-11-27,Salt Lake,Egg roll,360
+2026-11-27,Salt Lake,Masala chai,40
+2026-11-27,Salt Lake,Cold coffee,540
+2026-11-27,Salt Lake,Egg roll,240
+2026-11-27,Salt Lake,Egg roll,120
+2026-11-27,Salt Lake,Cold coffee,180
+2026-11-27,Salt Lake,Cold coffee,360
+2026-11-27,Salt Lake,Cold coffee,360
+2026-11-27,Salt Lake,Masala chai,80
+2026-11-27,Salt Lake,Masala chai,80
+2026-11-27,Salt Lake,Cold coffee,360
+2026-11-27,Salt Lake,Masala chai,120
+2026-11-27,Salt Lake,Cold coffee,360
+2026-11-27,Salt Lake,Egg roll,120
+2026-11-27,Salt Lake,Egg roll,360
+2026-11-27,Gariahat,Masala chai,40
+2026-11-27,Gariahat,Masala chai,120
+2026-11-27,Gariahat,Masala chai,120
+2026-11-27,Gariahat,Masala chai,40
+2026-11-27,Gariahat,Masala chai,120
+2026-11-27,Gariahat,Egg roll,120
+2026-11-27,Gariahat,Fish fry,150
+2026-11-27,Gariahat,Fish fry,450
+2026-11-27,Gariahat,Cold coffee,360
+2026-11-27,Gariahat,Egg roll,360
+2026-11-27,Gariahat,Egg roll,120
+2026-11-27,Gariahat,Fish fry,300
+2026-11-27,Gariahat,Fish fry,450
+2026-11-28,Park Street,Fish fry,450
+2026-11-28,Park Street,Fish fry,300
+2026-11-28,Park Street,Fish fry,450
+2026-11-28,Park Street,Fish fry,150
+2026-11-28,Park Street,Cold coffee,540
+2026-11-28,Park Street,Egg roll,360
+2026-11-28,Park Street,Egg roll,240
+2026-11-28,Park Street,Egg roll,360
+2026-11-28,Park Street,Egg roll,360
+2026-11-28,Park Street,Fish fry,450
+2026-11-28,Park Street,Egg roll,240
+2026-11-28,Park Street,Egg roll,120
+2026-11-28,Park Street,Fish fry,150
+2026-11-28,Park Street,Egg roll,360
+2026-11-28,Park Street,Egg roll,120
+2026-11-28,Park Street,Masala chai,40
+2026-11-28,Park Street,Egg roll,120
+2026-11-28,Park Street,Egg roll,120
+2026-11-28,Park Street,Masala chai,80
+2026-11-28,Salt Lake,Fish fry,450
+2026-11-28,Salt Lake,Cold coffee,360
+2026-11-28,Salt Lake,Cold coffee,180
+2026-11-28,Salt Lake,Fish fry,150
+2026-11-28,Salt Lake,Masala chai,40
+2026-11-28,Salt Lake,Fish fry,450
+2026-11-28,Salt Lake,Cold coffee,540
+2026-11-28,Salt Lake,Masala chai,80
+2026-11-28,Salt Lake,Masala chai,40
+2026-11-28,Salt Lake,Egg roll,120
+2026-11-28,Salt Lake,Fish fry,300
+2026-11-28,Salt Lake,Masala chai,80
+2026-11-28,Salt Lake,Cold coffee,540
+2026-11-28,Salt Lake,Egg roll,240
+2026-11-28,Salt Lake,Masala chai,80
+2026-11-28,Salt Lake,Cold coffee,180
+2026-11-28,Salt Lake,Masala chai,80
+2026-11-28,Salt Lake,Masala chai,80
+2026-11-28,Salt Lake,Egg roll,360
+2026-11-28,Salt Lake,Egg roll,120
+2026-11-28,Salt Lake,Masala chai,40
+2026-11-28,Salt Lake,Fish fry,150
+2026-11-28,Salt Lake,Cold coffee,180
+2026-11-28,Salt Lake,Egg roll,360
+2026-11-28,Gariahat,Masala chai,80
+2026-11-28,Gariahat,Egg roll,360
+2026-11-28,Gariahat,Masala chai,80
+2026-11-28,Gariahat,Egg roll,240
+2026-11-28,Gariahat,Cold coffee,360
+2026-11-28,Gariahat,Egg roll,360
+2026-11-28,Gariahat,Egg roll,360
+2026-11-28,Gariahat,Fish fry,300
+2026-11-28,Gariahat,Egg roll,360
+2026-11-28,Gariahat,Egg roll,360
+2026-11-28,Gariahat,Egg roll,360
+2026-11-28,Gariahat,Fish fry,150
+2026-11-28,Gariahat,Cold coffee,540
+2026-11-28,Gariahat,Fish fry,450
+2026-11-28,Gariahat,Fish fry,450
+2026-11-28,Gariahat,Cold coffee,540
+2026-11-29,Park Street,Fish fry,300
+2026-11-29,Park Street,Masala chai,120
+2026-11-29,Park Street,Masala chai,40
+2026-11-29,Park Street,Egg roll,360
+2026-11-29,Park Street,Egg roll,120
+2026-11-29,Park Street,Egg roll,360
+2026-11-29,Park Street,Fish fry,300
+2026-11-29,Park Street,Cold coffee,540
+2026-11-29,Park Street,Fish fry,300
+2026-11-29,Park Street,Egg roll,240
+2026-11-29,Park Street,Egg roll,360
+2026-11-29,Park Street,Masala chai,40
+2026-11-29,Park Street,Egg roll,360
+2026-11-29,Park Street,Egg roll,120
+2026-11-29,Park Street,Cold coffee,180
+2026-11-29,Park Street,Fish fry,450
+2026-11-29,Park Street,Cold coffee,360
+2026-11-29,Park Street,Cold coffee,180
+2026-11-29,Park Street,Egg roll,240
+2026-11-29,Salt Lake,Cold coffee,180
+2026-11-29,Salt Lake,Cold coffee,180
+2026-11-29,Salt Lake,Masala chai,80
+2026-11-29,Salt Lake,Egg roll,360
+2026-11-29,Salt Lake,Masala chai,80
+2026-11-29,Salt Lake,Fish fry,150
+2026-11-29,Salt Lake,Egg roll,360
+2026-11-29,Salt Lake,Fish fry,300
+2026-11-29,Salt Lake,Cold coffee,540
+2026-11-29,Salt Lake,Fish fry,300
+2026-11-29,Salt Lake,Fish fry,150
+2026-11-29,Salt Lake,Masala chai,80
+2026-11-29,Salt Lake,Fish fry,450
+2026-11-29,Salt Lake,Egg roll,120
+2026-11-29,Salt Lake,Masala chai,40
+2026-11-29,Salt Lake,Egg roll,240
+2026-11-29,Salt Lake,Masala chai,40
+2026-11-29,Salt Lake,Fish fry,450
+2026-11-29,Salt Lake,Fish fry,150
+2026-11-29,Salt Lake,Masala chai,80
+2026-11-29,Salt Lake,Fish fry,300
+2026-11-29,Salt Lake,Egg roll,120
+2026-11-29,Salt Lake,Egg roll,240
+2026-11-29,Gariahat,Masala chai,40
+2026-11-29,Gariahat,Egg roll,240
+2026-11-29,Gariahat,Fish fry,300
+2026-11-29,Gariahat,Masala chai,120
+2026-11-29,Gariahat,Masala chai,120
+2026-11-29,Gariahat,Masala chai,120
+2026-11-29,Gariahat,Fish fry,300
+2026-11-29,Gariahat,Fish fry,300
+2026-11-29,Gariahat,Cold coffee,360
+2026-11-29,Gariahat,Cold coffee,360
+2026-11-29,Gariahat,Cold coffee,180
+2026-11-29,Gariahat,Masala chai,80
+2026-11-29,Gariahat,Egg roll,360
+2026-11-29,Gariahat,Masala chai,80
+2026-11-29,Gariahat,Masala chai,120
+2026-11-29,Gariahat,Fish fry,450
+2026-11-30,Park Street,Egg roll,240
+2026-11-30,Park Street,Fish fry,450
+2026-11-30,Park Street,Fish fry,150
+2026-11-30,Park Street,Cold coffee,180
+2026-11-30,Park Street,Cold coffee,180
+2026-11-30,Park Street,Fish fry,450
+2026-11-30,Park Street,Cold coffee,180
+2026-11-30,Park Street,Fish fry,300
+2026-11-30,Park Street,Egg roll,120
+2026-11-30,Park Street,Egg roll,240
+2026-11-30,Park Street,Egg roll,120
+2026-11-30,Park Street,Cold coffee,360
+2026-11-30,Park Street,Egg roll,360
+2026-11-30,Park Street,Egg roll,240
+2026-11-30,Park Street,Fish fry,450
+2026-11-30,Salt Lake,Cold coffee,180
+2026-11-30,Salt Lake,Egg roll,360
+2026-11-30,Salt Lake,Fish fry,300
+2026-11-30,Salt Lake,Fish fry,300
+2026-11-30,Salt Lake,Masala chai,40
+2026-11-30,Salt Lake,Masala chai,40
+2026-11-30,Salt Lake,Fish fry,150
+2026-11-30,Salt Lake,Masala chai,80
+2026-11-30,Salt Lake,Cold coffee,180
+2026-11-30,Salt Lake,Masala chai,120
+2026-11-30,Salt Lake,Masala chai,80
+2026-11-30,Salt Lake,Masala chai,80
+2026-11-30,Salt Lake,Masala chai,40
+2026-11-30,Salt Lake,Cold coffee,540
+2026-11-30,Salt Lake,Masala chai,120
+2026-11-30,Salt Lake,Egg roll,240
+2026-11-30,Salt Lake,Fish fry,450
+2026-11-30,Salt Lake,Egg roll,360
+2026-11-30,Salt Lake,Cold coffee,540
+2026-11-30,Salt Lake,Fish fry,300
+2026-11-30,Salt Lake,Fish fry,450
+2026-11-30,Gariahat,Egg roll,360
+2026-11-30,Gariahat,Cold coffee,360
+2026-11-30,Gariahat,Fish fry,450
+2026-11-30,Gariahat,Egg roll,120
+2026-11-30,Gariahat,Fish fry,150
+2026-11-30,Gariahat,Cold coffee,180
+2026-11-30,Gariahat,Cold coffee,540
+2026-11-30,Gariahat,Masala chai,120
+2026-11-30,Gariahat,Cold coffee,540
+2026-11-30,Gariahat,Masala chai,80
+2026-12-01,Park Street,Cold coffee,180
+2026-12-01,Park Street,Cold coffee,180
+2026-12-01,Park Street,Egg roll,360
+2026-12-01,Park Street,Masala chai,80
+2026-12-01,Park Street,Cold coffee,360
+2026-12-01,Park Street,Cold coffee,180
+2026-12-01,Park Street,Masala chai,80
+2026-12-01,Park Street,Cold coffee,540
+2026-12-01,Park Street,Egg roll,360
+2026-12-01,Park Street,Cold coffee,540
+2026-12-01,Park Street,Cold coffee,540
+2026-12-01,Park Street,Cold coffee,180
+2026-12-01,Park Street,Fish fry,450
+2026-12-01,Park Street,Fish fry,300
+2026-12-01,Park Street,Cold coffee,180
+2026-12-01,Salt Lake,Masala chai,80
+2026-12-01,Salt Lake,Cold coffee,540
+2026-12-01,Salt Lake,Fish fry,450
+2026-12-01,Salt Lake,Cold coffee,360
+2026-12-01,Salt Lake,Cold coffee,180
+2026-12-01,Salt Lake,Cold coffee,180
+2026-12-01,Salt Lake,Egg roll,360
+2026-12-01,Salt Lake,Cold coffee,540
+2026-12-01,Salt Lake,Egg roll,120
+2026-12-01,Salt Lake,Egg roll,240
+2026-12-01,Salt Lake,Egg roll,240
+2026-12-01,Salt Lake,Egg roll,360
+2026-12-01,Salt Lake,Cold coffee,360
+2026-12-01,Salt Lake,Cold coffee,540
+2026-12-01,Salt Lake,Fish fry,450
+2026-12-01,Salt Lake,Fish fry,150
+2026-12-01,Salt Lake,Egg roll,360
+2026-12-01,Salt Lake,Masala chai,40
+2026-12-01,Gariahat,Fish fry,300
+2026-12-01,Gariahat,Cold coffee,180
+2026-12-01,Gariahat,Fish fry,450
+2026-12-01,Gariahat,Cold coffee,180
+2026-12-01,Gariahat,Cold coffee,360
+2026-12-01,Gariahat,Cold coffee,540
+2026-12-01,Gariahat,Cold coffee,540
+2026-12-01,Gariahat,Masala chai,120
+2026-12-01,Gariahat,Cold coffee,540
+2026-12-01,Gariahat,Masala chai,120
+2026-12-01,Gariahat,Cold coffee,180
+2026-12-01,Gariahat,Fish fry,150
+2026-12-02,Park Street,Masala chai,120
+2026-12-02,Park Street,Cold coffee,360
+2026-12-02,Park Street,Masala chai,80
+2026-12-02,Park Street,Fish fry,150
+2026-12-02,Park Street,Fish fry,300
+2026-12-02,Park Street,Masala chai,40
+2026-12-02,Park Street,Egg roll,240
+2026-12-02,Park Street,Egg roll,360
+2026-12-02,Park Street,Egg roll,120
+2026-12-02,Park Street,Egg roll,120
+2026-12-02,Park Street,Cold coffee,540
+2026-12-02,Park Street,Cold coffee,180
+2026-12-02,Park Street,Cold coffee,180
+2026-12-02,Park Street,Fish fry,450
+2026-12-02,Park Street,Egg roll,240
+2026-12-02,Park Street,Fish fry,150
+2026-12-02,Salt Lake,Fish fry,300
+2026-12-02,Salt Lake,Fish fry,450
+2026-12-02,Salt Lake,Masala chai,80
+2026-12-02,Salt Lake,Masala chai,80
+2026-12-02,Salt Lake,Cold coffee,180
+2026-12-02,Salt Lake,Cold coffee,360
+2026-12-02,Salt Lake,Masala chai,40
+2026-12-02,Salt Lake,Cold coffee,360
+2026-12-02,Salt Lake,Masala chai,80
+2026-12-02,Salt Lake,Fish fry,450
+2026-12-02,Salt Lake,Masala chai,80
+2026-12-02,Salt Lake,Fish fry,150
+2026-12-02,Salt Lake,Cold coffee,360
+2026-12-02,Salt Lake,Masala chai,40
+2026-12-02,Salt Lake,Masala chai,40
+2026-12-02,Salt Lake,Cold coffee,540
+2026-12-02,Salt Lake,Cold coffee,540
+2026-12-02,Salt Lake,Cold coffee,180
+2026-12-02,Gariahat,Egg roll,360
+2026-12-02,Gariahat,Masala chai,120
+2026-12-02,Gariahat,Fish fry,300
+2026-12-02,Gariahat,Egg roll,360
+2026-12-02,Gariahat,Cold coffee,540
+2026-12-02,Gariahat,Egg roll,240
+2026-12-02,Gariahat,Cold coffee,540
+2026-12-02,Gariahat,Egg roll,120
+2026-12-02,Gariahat,Masala chai,120
+2026-12-02,Gariahat,Masala chai,40
+2026-12-02,Gariahat,Cold coffee,360
+2026-12-02,Gariahat,Cold coffee,360
+2026-12-03,Park Street,Cold coffee,360
+2026-12-03,Park Street,Fish fry,150
+2026-12-03,Park Street,Cold coffee,360
+2026-12-03,Park Street,Fish fry,150
+2026-12-03,Park Street,Egg roll,360
+2026-12-03,Park Street,Egg roll,120
+2026-12-03,Park Street,Masala chai,40
+2026-12-03,Park Street,Egg roll,360
+2026-12-03,Park Street,Masala chai,40
+2026-12-03,Park Street,Egg roll,240
+2026-12-03,Park Street,Egg roll,120
+2026-12-03,Park Street,Fish fry,450
+2026-12-03,Park Street,Egg roll,360
+2026-12-03,Park Street,Egg roll,360
+2026-12-03,Park Street,Cold coffee,360
+2026-12-03,Park Street,Masala chai,40
+2026-12-03,Salt Lake,Fish fry,450
+2026-12-03,Salt Lake,Cold coffee,540
+2026-12-03,Salt Lake,Fish fry,450
+2026-12-03,Salt Lake,Egg roll,360
+2026-12-03,Salt Lake,Fish fry,150
+2026-12-03,Salt Lake,Masala chai,40
+2026-12-03,Salt Lake,Fish fry,450
+2026-12-03,Salt Lake,Cold coffee,540
+2026-12-03,Salt Lake,Masala chai,80
+2026-12-03,Salt Lake,Egg roll,240
+2026-12-03,Salt Lake,Cold coffee,180
+2026-12-03,Salt Lake,Cold coffee,180
+2026-12-03,Salt Lake,Cold coffee,540
+2026-12-03,Salt Lake,Fish fry,450
+2026-12-03,Salt Lake,Fish fry,300
+2026-12-03,Salt Lake,Fish fry,300
+2026-12-03,Salt Lake,Masala chai,120
+2026-12-03,Salt Lake,Fish fry,450
+2026-12-03,Gariahat,Masala chai,80
+2026-12-03,Gariahat,Egg roll,240
+2026-12-03,Gariahat,Fish fry,300
+2026-12-03,Gariahat,Masala chai,120
+2026-12-03,Gariahat,Fish fry,450
+2026-12-03,Gariahat,Fish fry,150
+2026-12-03,Gariahat,Egg roll,120
+2026-12-03,Gariahat,Fish fry,300
+2026-12-03,Gariahat,Cold coffee,180
+2026-12-03,Gariahat,Fish fry,300
+2026-12-03,Gariahat,Cold coffee,180
+2026-12-03,Gariahat,Cold coffee,180
+2026-12-04,Park Street,Masala chai,120
+2026-12-04,Park Street,Cold coffee,360
+2026-12-04,Park Street,Egg roll,240
+2026-12-04,Park Street,Cold coffee,360
+2026-12-04,Park Street,Egg roll,360
+2026-12-04,Park Street,Egg roll,240
+2026-12-04,Park Street,Cold coffee,180
+2026-12-04,Park Street,Fish fry,450
+2026-12-04,Park Street,Fish fry,450
+2026-12-04,Park Street,Egg roll,120
+2026-12-04,Park Street,Masala chai,120
+2026-12-04,Park Street,Egg roll,360
+2026-12-04,Park Street,Cold coffee,180
+2026-12-04,Park Street,Egg roll,120
+2026-12-04,Park Street,Egg roll,240
+2026-12-04,Park Street,Egg roll,360
+2026-12-04,Salt Lake,Egg roll,240
+2026-12-04,Salt Lake,Fish fry,450
+2026-12-04,Salt Lake,Masala chai,120
+2026-12-04,Salt Lake,Cold coffee,360
+2026-12-04,Salt Lake,Masala chai,40
+2026-12-04,Salt Lake,Cold coffee,360
+2026-12-04,Salt Lake,Masala chai,80
+2026-12-04,Salt Lake,Egg roll,360
+2026-12-04,Salt Lake,Fish fry,300
+2026-12-04,Salt Lake,Cold coffee,540
+2026-12-04,Salt Lake,Fish fry,150
+2026-12-04,Salt Lake,Egg roll,240
+2026-12-04,Salt Lake,Fish fry,300
+2026-12-04,Salt Lake,Cold coffee,360
+2026-12-04,Salt Lake,Fish fry,150
+2026-12-04,Salt Lake,Cold coffee,180
+2026-12-04,Salt Lake,Masala chai,40
+2026-12-04,Salt Lake,Fish fry,300
+2026-12-04,Salt Lake,Egg roll,240
+2026-12-04,Gariahat,Egg roll,240
+2026-12-04,Gariahat,Masala chai,120
+2026-12-04,Gariahat,Egg roll,360
+2026-12-04,Gariahat,Masala chai,40
+2026-12-04,Gariahat,Cold coffee,540
+2026-12-04,Gariahat,Egg roll,360
+2026-12-04,Gariahat,Cold coffee,180
+2026-12-04,Gariahat,Cold coffee,180
+2026-12-04,Gariahat,Cold coffee,360
+2026-12-04,Gariahat,Egg roll,240
+2026-12-04,Gariahat,Masala chai,80
+2026-12-05,Park Street,Fish fry,150
+2026-12-05,Park Street,Masala chai,80
+2026-12-05,Park Street,Masala chai,40
+2026-12-05,Park Street,Masala chai,120
+2026-12-05,Park Street,Masala chai,120
+2026-12-05,Park Street,Masala chai,40
+2026-12-05,Park Street,Masala chai,120
+2026-12-05,Park Street,Fish fry,300
+2026-12-05,Park Street,Masala chai,120
+2026-12-05,Park Street,Fish fry,450
+2026-12-05,Park Street,Egg roll,120
+2026-12-05,Park Street,Egg roll,120
+2026-12-05,Park Street,Egg roll,240
+2026-12-05,Park Street,Masala chai,120
+2026-12-05,Park Street,Fish fry,450
+2026-12-05,Park Street,Egg roll,360
+2026-12-05,Park Street,Cold coffee,360
+2026-12-05,Park Street,Cold coffee,360
+2026-12-05,Park Street,Masala chai,40
+2026-12-05,Salt Lake,Cold coffee,360
+2026-12-05,Salt Lake,Egg roll,360
+2026-12-05,Salt Lake,Masala chai,120
+2026-12-05,Salt Lake,Cold coffee,180
+2026-12-05,Salt Lake,Egg roll,240
+2026-12-05,Salt Lake,Egg roll,240
+2026-12-05,Salt Lake,Fish fry,450
+2026-12-05,Salt Lake,Fish fry,450
+2026-12-05,Salt Lake,Cold coffee,180
+2026-12-05,Salt Lake,Masala chai,80
+2026-12-05,Salt Lake,Egg roll,240
+2026-12-05,Salt Lake,Egg roll,120
+2026-12-05,Salt Lake,Egg roll,240
+2026-12-05,Salt Lake,Egg roll,240
+2026-12-05,Salt Lake,Fish fry,300
+2026-12-05,Salt Lake,Fish fry,450
+2026-12-05,Salt Lake,Cold coffee,360
+2026-12-05,Salt Lake,Masala chai,120
+2026-12-05,Salt Lake,Fish fry,450
+2026-12-05,Salt Lake,Egg roll,240
+2026-12-05,Salt Lake,Masala chai,80
+2026-12-05,Salt Lake,Cold coffee,540
+2026-12-05,Salt Lake,Fish fry,150
+2026-12-05,Salt Lake,Fish fry,450
+2026-12-05,Salt Lake,Egg roll,120
+2026-12-05,Salt Lake,Fish fry,300
+2026-12-05,Salt Lake,Fish fry,300
+2026-12-05,Gariahat,Masala chai,80
+2026-12-05,Gariahat,Masala chai,40
+2026-12-05,Gariahat,Masala chai,120
+2026-12-05,Gariahat,Masala chai,120
+2026-12-05,Gariahat,Egg roll,240
+2026-12-05,Gariahat,Masala chai,120
+2026-12-05,Gariahat,Fish fry,450
+2026-12-05,Gariahat,Egg roll,360
+2026-12-05,Gariahat,Egg roll,120
+2026-12-05,Gariahat,Fish fry,150
+2026-12-05,Gariahat,Fish fry,450
+2026-12-05,Gariahat,Egg roll,240
+2026-12-05,Gariahat,Cold coffee,540
+2026-12-05,Gariahat,Egg roll,360
+2026-12-05,Gariahat,Egg roll,360
+2026-12-05,Gariahat,Cold coffee,540
+2026-12-05,Gariahat,Masala chai,120
+2026-12-06,Park Street,Cold coffee,540
+2026-12-06,Park Street,Cold coffee,180
+2026-12-06,Park Street,Egg roll,240
+2026-12-06,Park Street,Masala chai,40
+2026-12-06,Park Street,Cold coffee,360
+2026-12-06,Park Street,Egg roll,360
+2026-12-06,Park Street,Fish fry,300
+2026-12-06,Park Street,Fish fry,450
+2026-12-06,Park Street,Fish fry,150
+2026-12-06,Park Street,Masala chai,120
+2026-12-06,Park Street,Cold coffee,360
+2026-12-06,Park Street,Fish fry,300
+2026-12-06,Park Street,Fish fry,450
+2026-12-06,Park Street,Fish fry,450
+2026-12-06,Park Street,Masala chai,40
+2026-12-06,Park Street,Egg roll,360
+2026-12-06,Park Street,Fish fry,300
+2026-12-06,Park Street,Egg roll,240
+2026-12-06,Park Street,Egg roll,360
+2026-12-06,Park Street,Fish fry,450
+2026-12-06,Park Street,Egg roll,120
+2026-12-06,Park Street,Egg roll,120
+2026-12-06,Salt Lake,Cold coffee,360
+2026-12-06,Salt Lake,Masala chai,40
+2026-12-06,Salt Lake,Fish fry,300
+2026-12-06,Salt Lake,Cold coffee,360
+2026-12-06,Salt Lake,Egg roll,120
+2026-12-06,Salt Lake,Egg roll,120
+2026-12-06,Salt Lake,Masala chai,40
+2026-12-06,Salt Lake,Egg roll,120
+2026-12-06,Salt Lake,Fish fry,300
+2026-12-06,Salt Lake,Fish fry,450
+2026-12-06,Salt Lake,Cold coffee,540
+2026-12-06,Salt Lake,Fish fry,450
+2026-12-06,Salt Lake,Fish fry,300
+2026-12-06,Salt Lake,Cold coffee,360
+2026-12-06,Salt Lake,Fish fry,150
+2026-12-06,Salt Lake,Cold coffee,360
+2026-12-06,Salt Lake,Fish fry,300
+2026-12-06,Salt Lake,Masala chai,40
+2026-12-06,Salt Lake,Cold coffee,540
+2026-12-06,Salt Lake,Fish fry,150
+2026-12-06,Salt Lake,Masala chai,40
+2026-12-06,Salt Lake,Egg roll,360
+2026-12-06,Salt Lake,Fish fry,450
+2026-12-06,Salt Lake,Masala chai,80
+2026-12-06,Salt Lake,Masala chai,120
+2026-12-06,Gariahat,Fish fry,150
+2026-12-06,Gariahat,Egg roll,360
+2026-12-06,Gariahat,Masala chai,80
+2026-12-06,Gariahat,Masala chai,40
+2026-12-06,Gariahat,Cold coffee,360
+2026-12-06,Gariahat,Masala chai,80
+2026-12-06,Gariahat,Egg roll,240
+2026-12-06,Gariahat,Masala chai,120
+2026-12-06,Gariahat,Masala chai,40
+2026-12-06,Gariahat,Cold coffee,180
+2026-12-06,Gariahat,Masala chai,80
+2026-12-06,Gariahat,Fish fry,450
+2026-12-06,Gariahat,Cold coffee,180
+2026-12-06,Gariahat,Masala chai,80
+2026-12-06,Gariahat,Egg roll,360
+2026-12-07,Park Street,Egg roll,120
+2026-12-07,Park Street,Cold coffee,540
+2026-12-07,Park Street,Egg roll,240
+2026-12-07,Park Street,Egg roll,240
+2026-12-07,Park Street,Egg roll,360
+2026-12-07,Park Street,Egg roll,360
+2026-12-07,Park Street,Masala chai,120
+2026-12-07,Park Street,Cold coffee,180
+2026-12-07,Park Street,Cold coffee,180
+2026-12-07,Park Street,Masala chai,80
+2026-12-07,Park Street,Masala chai,80
+2026-12-07,Park Street,Fish fry,300
+2026-12-07,Park Street,Cold coffee,360
+2026-12-07,Park Street,Fish fry,150
+2026-12-07,Park Street,Fish fry,450
+2026-12-07,Park Street,Masala chai,40
+2026-12-07,Salt Lake,Masala chai,120
+2026-12-07,Salt Lake,Egg roll,240
+2026-12-07,Salt Lake,Cold coffee,540
+2026-12-07,Salt Lake,Cold coffee,360
+2026-12-07,Salt Lake,Fish fry,300
+2026-12-07,Salt Lake,Fish fry,300
+2026-12-07,Salt Lake,Egg roll,240
+2026-12-07,Salt Lake,Fish fry,150
+2026-12-07,Salt Lake,Cold coffee,180
+2026-12-07,Salt Lake,Fish fry,300
+2026-12-07,Salt Lake,Egg roll,120
+2026-12-07,Salt Lake,Egg roll,240
+2026-12-07,Salt Lake,Egg roll,360
+2026-12-07,Salt Lake,Egg roll,120
+2026-12-07,Salt Lake,Fish fry,450
+2026-12-07,Salt Lake,Masala chai,120
+2026-12-07,Salt Lake,Masala chai,120
+2026-12-07,Salt Lake,Cold coffee,540
+2026-12-07,Salt Lake,Egg roll,120
+2026-12-07,Gariahat,Masala chai,80
+2026-12-07,Gariahat,Egg roll,240
+2026-12-07,Gariahat,Cold coffee,540
+2026-12-07,Gariahat,Egg roll,240
+2026-12-07,Gariahat,Fish fry,450
+2026-12-07,Gariahat,Cold coffee,540
+2026-12-07,Gariahat,Cold coffee,540
+2026-12-07,Gariahat,Fish fry,300
+2026-12-07,Gariahat,Fish fry,300
+2026-12-07,Gariahat,Fish fry,300
+2026-12-07,Gariahat,Cold coffee,540
+2026-12-07,Gariahat,Cold coffee,360
+2026-12-08,Park Street,Cold coffee,180
+2026-12-08,Park Street,Egg roll,360
+2026-12-08,Park Street,Egg roll,240
+2026-12-08,Park Street,Masala chai,120
+2026-12-08,Park Street,Cold coffee,180
+2026-12-08,Park Street,Egg roll,240
+2026-12-08,Park Street,Cold coffee,360
+2026-12-08,Park Street,Fish fry,450
+2026-12-08,Park Street,Egg roll,120
+2026-12-08,Park Street,Egg roll,120
+2026-12-08,Park Street,Fish fry,150
+2026-12-08,Park Street,Fish fry,300
+2026-12-08,Park Street,Cold coffee,180
+2026-12-08,Park Street,Fish fry,450
+2026-12-08,Park Street,Masala chai,80
+2026-12-08,Park Street,Masala chai,120
+2026-12-08,Park Street,Masala chai,120
+2026-12-08,Salt Lake,Cold coffee,360
+2026-12-08,Salt Lake,Egg roll,360
+2026-12-08,Salt Lake,Masala chai,40
+2026-12-08,Salt Lake,Egg roll,360
+2026-12-08,Salt Lake,Fish fry,300
+2026-12-08,Salt Lake,Cold coffee,540
+2026-12-08,Salt Lake,Fish fry,300
+2026-12-08,Salt Lake,Masala chai,120
+2026-12-08,Salt Lake,Fish fry,300
+2026-12-08,Salt Lake,Fish fry,150
+2026-12-08,Salt Lake,Egg roll,120
+2026-12-08,Salt Lake,Fish fry,150
+2026-12-08,Salt Lake,Fish fry,450
+2026-12-08,Salt Lake,Fish fry,150
+2026-12-08,Salt Lake,Egg roll,360
+2026-12-08,Salt Lake,Egg roll,240
+2026-12-08,Salt Lake,Egg roll,120
+2026-12-08,Salt Lake,Fish fry,450
+2026-12-08,Gariahat,Cold coffee,540
+2026-12-08,Gariahat,Egg roll,360
+2026-12-08,Gariahat,Fish fry,150
+2026-12-08,Gariahat,Egg roll,120
+2026-12-08,Gariahat,Egg roll,240
+2026-12-08,Gariahat,Egg roll,240
+2026-12-08,Gariahat,Egg roll,120
+2026-12-08,Gariahat,Fish fry,300
+2026-12-08,Gariahat,Egg roll,120
+2026-12-08,Gariahat,Fish fry,450
+2026-12-08,Gariahat,Egg roll,360
+2026-12-08,Gariahat,Egg roll,120
+2026-12-09,Park Street,Cold coffee,360
+2026-12-09,Park Street,Egg roll,360
+2026-12-09,Park Street,Egg roll,240
+2026-12-09,Park Street,Masala chai,80
+2026-12-09,Park Street,Cold coffee,360
+2026-12-09,Park Street,Fish fry,300
+2026-12-09,Park Street,Fish fry,150
+2026-12-09,Park Street,Fish fry,450
+2026-12-09,Park Street,Masala chai,40
+2026-12-09,Park Street,Cold coffee,180
+2026-12-09,Park Street,Egg roll,120
+2026-12-09,Park Street,Egg roll,240
+2026-12-09,Park Street,Egg roll,360
+2026-12-09,Park Street,Fish fry,300
+2026-12-09,Park Street,Fish fry,300
+2026-12-09,Park Street,Cold coffee,540
+2026-12-09,Park Street,Egg roll,240
+2026-12-09,Salt Lake,Cold coffee,360
+2026-12-09,Salt Lake,Fish fry,150
+2026-12-09,Salt Lake,Masala chai,120
+2026-12-09,Salt Lake,Masala chai,80
+2026-12-09,Salt Lake,Masala chai,120
+2026-12-09,Salt Lake,Cold coffee,360
+2026-12-09,Salt Lake,Cold coffee,180
+2026-12-09,Salt Lake,Masala chai,40
+2026-12-09,Salt Lake,Fish fry,300
+2026-12-09,Salt Lake,Masala chai,80
+2026-12-09,Salt Lake,Cold coffee,540
+2026-12-09,Salt Lake,Cold coffee,180
+2026-12-09,Salt Lake,Fish fry,450
+2026-12-09,Salt Lake,Cold coffee,180
+2026-12-09,Salt Lake,Fish fry,300
+2026-12-09,Salt Lake,Cold coffee,360
+2026-12-09,Salt Lake,Egg roll,240
+2026-12-09,Salt Lake,Fish fry,300
+2026-12-09,Salt Lake,Cold coffee,360
+2026-12-09,Salt Lake,Fish fry,300
+2026-12-09,Salt Lake,Egg roll,240
+2026-12-09,Gariahat,Cold coffee,180
+2026-12-09,Gariahat,Masala chai,120
+2026-12-09,Gariahat,Egg roll,120
+2026-12-09,Gariahat,Egg roll,240
+2026-12-09,Gariahat,Egg roll,120
+2026-12-09,Gariahat,Cold coffee,540
+2026-12-09,Gariahat,Cold coffee,540
+2026-12-09,Gariahat,Fish fry,300
+2026-12-09,Gariahat,Egg roll,360
+2026-12-09,Gariahat,Cold coffee,540
+2026-12-09,Gariahat,Fish fry,450
+2026-12-10,Park Street,Cold coffee,360
+2026-12-10,Park Street,Masala chai,120
+2026-12-10,Park Street,Cold coffee,540
+2026-12-10,Park Street,Masala chai,120
+2026-12-10,Park Street,Fish fry,300
+2026-12-10,Park Street,Fish fry,150
+2026-12-10,Park Street,Egg roll,360
+2026-12-10,Park Street,Fish fry,300
+2026-12-10,Park Street,Egg roll,120
+2026-12-10,Park Street,Cold coffee,180
+2026-12-10,Park Street,Masala chai,40
+2026-12-10,Park Street,Egg roll,120
+2026-12-10,Park Street,Egg roll,240
+2026-12-10,Park Street,Egg roll,120
+2026-12-10,Park Street,Egg roll,240
+2026-12-10,Park Street,Egg roll,360
+2026-12-10,Park Street,Cold coffee,180
+2026-12-10,Salt Lake,Cold coffee,360
+2026-12-10,Salt Lake,Cold coffee,540
+2026-12-10,Salt Lake,Masala chai,40
+2026-12-10,Salt Lake,Cold coffee,180
+2026-12-10,Salt Lake,Cold coffee,540
+2026-12-10,Salt Lake,Egg roll,240
+2026-12-10,Salt Lake,Egg roll,360
+2026-12-10,Salt Lake,Masala chai,80
+2026-12-10,Salt Lake,Cold coffee,540
+2026-12-10,Salt Lake,Egg roll,360
+2026-12-10,Salt Lake,Masala chai,120
+2026-12-10,Salt Lake,Masala chai,80
+2026-12-10,Salt Lake,Cold coffee,540
+2026-12-10,Salt Lake,Egg roll,120
+2026-12-10,Salt Lake,Egg roll,120
+2026-12-10,Salt Lake,Fish fry,150
+2026-12-10,Salt Lake,Masala chai,40
+2026-12-10,Salt Lake,Masala chai,80
+2026-12-10,Gariahat,Cold coffee,540
+2026-12-10,Gariahat,Egg roll,120
+2026-12-10,Gariahat,Cold coffee,180
+2026-12-10,Gariahat,Egg roll,240
+2026-12-10,Gariahat,Masala chai,40
+2026-12-10,Gariahat,Cold coffee,540
+2026-12-10,Gariahat,Egg roll,120
+2026-12-10,Gariahat,Cold coffee,180
+2026-12-10,Gariahat,Fish fry,450
+2026-12-10,Gariahat,Fish fry,150
+2026-12-10,Gariahat,Egg roll,360
+2026-12-10,Gariahat,Cold coffee,360
+2026-12-11,Park Street,Fish fry,450
+2026-12-11,Park Street,Masala chai,80
+2026-12-11,Park Street,Cold coffee,180
+2026-12-11,Park Street,Masala chai,120
+2026-12-11,Park Street,Fish fry,450
+2026-12-11,Park Street,Fish fry,300
+2026-12-11,Park Street,Cold coffee,360
+2026-12-11,Park Street,Cold coffee,180
+2026-12-11,Park Street,Egg roll,240
+2026-12-11,Park Street,Fish fry,450
+2026-12-11,Park Street,Fish fry,300
+2026-12-11,Park Street,Cold coffee,180
+2026-12-11,Park Street,Masala chai,80
+2026-12-11,Park Street,Fish fry,450
+2026-12-11,Salt Lake,Masala chai,80
+2026-12-11,Salt Lake,Fish fry,450
+2026-12-11,Salt Lake,Masala chai,80
+2026-12-11,Salt Lake,Egg roll,120
+2026-12-11,Salt Lake,Fish fry,150
+2026-12-11,Salt Lake,Cold coffee,360
+2026-12-11,Salt Lake,Egg roll,120
+2026-12-11,Salt Lake,Cold coffee,360
+2026-12-11,Salt Lake,Egg roll,120
+2026-12-11,Salt Lake,Egg roll,240
+2026-12-11,Salt Lake,Masala chai,40
+2026-12-11,Salt Lake,Cold coffee,180
+2026-12-11,Salt Lake,Masala chai,40
+2026-12-11,Salt Lake,Egg roll,240
+2026-12-11,Salt Lake,Cold coffee,180
+2026-12-11,Salt Lake,Masala chai,120
+2026-12-11,Salt Lake,Cold coffee,360
+2026-12-11,Salt Lake,Egg roll,120
+2026-12-11,Salt Lake,Egg roll,360
+2026-12-11,Salt Lake,Fish fry,150
+2026-12-11,Gariahat,Fish fry,150
+2026-12-11,Gariahat,Egg roll,240
+2026-12-11,Gariahat,Cold coffee,540
+2026-12-11,Gariahat,Egg roll,360
+2026-12-11,Gariahat,Egg roll,120
+2026-12-11,Gariahat,Masala chai,40
+2026-12-11,Gariahat,Masala chai,40
+2026-12-11,Gariahat,Cold coffee,360
+2026-12-11,Gariahat,Fish fry,300
+2026-12-11,Gariahat,Masala chai,40
+2026-12-11,Gariahat,Egg roll,360
+2026-12-11,Gariahat,Egg roll,120
+2026-12-12,Park Street,Egg roll,240
+2026-12-12,Park Street,Masala chai,40
+2026-12-12,Park Street,Masala chai,40
+2026-12-12,Park Street,Egg roll,360
+2026-12-12,Park Street,Egg roll,360
+2026-12-12,Park Street,Masala chai,120
+2026-12-12,Park Street,Egg roll,240
+2026-12-12,Park Street,Cold coffee,540
+2026-12-12,Park Street,Egg roll,120
+2026-12-12,Park Street,Masala chai,40
+2026-12-12,Park Street,Cold coffee,540
+2026-12-12,Park Street,Fish fry,300
+2026-12-12,Park Street,Egg roll,360
+2026-12-12,Park Street,Cold coffee,540
+2026-12-12,Park Street,Cold coffee,360
+2026-12-12,Park Street,Fish fry,150
+2026-12-12,Park Street,Masala chai,40
+2026-12-12,Park Street,Cold coffee,540
+2026-12-12,Park Street,Cold coffee,360
+2026-12-12,Park Street,Cold coffee,360
+2026-12-12,Park Street,Fish fry,450
+2026-12-12,Park Street,Masala chai,120
+2026-12-12,Salt Lake,Fish fry,450
+2026-12-12,Salt Lake,Egg roll,360
+2026-12-12,Salt Lake,Egg roll,240
+2026-12-12,Salt Lake,Fish fry,150
+2026-12-12,Salt Lake,Egg roll,360
+2026-12-12,Salt Lake,Egg roll,240
+2026-12-12,Salt Lake,Fish fry,450
+2026-12-12,Salt Lake,Masala chai,120
+2026-12-12,Salt Lake,Fish fry,300
+2026-12-12,Salt Lake,Egg roll,240
+2026-12-12,Salt Lake,Fish fry,150
+2026-12-12,Salt Lake,Egg roll,360
+2026-12-12,Salt Lake,Fish fry,450
+2026-12-12,Salt Lake,Cold coffee,180
+2026-12-12,Salt Lake,Fish fry,150
+2026-12-12,Salt Lake,Egg roll,120
+2026-12-12,Salt Lake,Cold coffee,180
+2026-12-12,Salt Lake,Egg roll,120
+2026-12-12,Salt Lake,Masala chai,120
+2026-12-12,Salt Lake,Fish fry,450
+2026-12-12,Salt Lake,Egg roll,120
+2026-12-12,Salt Lake,Cold coffee,540
+2026-12-12,Salt Lake,Masala chai,120
+2026-12-12,Salt Lake,Cold coffee,540
+2026-12-12,Salt Lake,Cold coffee,180
+2026-12-12,Gariahat,Cold coffee,540
+2026-12-12,Gariahat,Fish fry,300
+2026-12-12,Gariahat,Cold coffee,180
+2026-12-12,Gariahat,Cold coffee,360
+2026-12-12,Gariahat,Cold coffee,180
+2026-12-12,Gariahat,Egg roll,240
+2026-12-12,Gariahat,Egg roll,360
+2026-12-12,Gariahat,Masala chai,120
+2026-12-12,Gariahat,Fish fry,150
+2026-12-12,Gariahat,Masala chai,40
+2026-12-12,Gariahat,Masala chai,40
+2026-12-12,Gariahat,Masala chai,40
+2026-12-12,Gariahat,Cold coffee,180
+2026-12-12,Gariahat,Cold coffee,540
+2026-12-12,Gariahat,Masala chai,120
+2026-12-12,Gariahat,Masala chai,40
+2026-12-13,Park Street,Masala chai,80
+2026-12-13,Park Street,Egg roll,240
+2026-12-13,Park Street,Egg roll,120
+2026-12-13,Park Street,Cold coffee,180
+2026-12-13,Park Street,Masala chai,80
+2026-12-13,Park Street,Cold coffee,180
+2026-12-13,Park Street,Masala chai,120
+2026-12-13,Park Street,Cold coffee,360
+2026-12-13,Park Street,Cold coffee,180
+2026-12-13,Park Street,Egg roll,120
+2026-12-13,Park Street,Masala chai,40
+2026-12-13,Park Street,Cold coffee,360
+2026-12-13,Park Street,Cold coffee,360
+2026-12-13,Park Street,Fish fry,300
+2026-12-13,Park Street,Masala chai,80
+2026-12-13,Park Street,Egg roll,120
+2026-12-13,Park Street,Masala chai,40
+2026-12-13,Park Street,Masala chai,40
+2026-12-13,Park Street,Masala chai,120
+2026-12-13,Salt Lake,Masala chai,120
+2026-12-13,Salt Lake,Fish fry,300
+2026-12-13,Salt Lake,Fish fry,300
+2026-12-13,Salt Lake,Masala chai,40
+2026-12-13,Salt Lake,Cold coffee,540
+2026-12-13,Salt Lake,Masala chai,120
+2026-12-13,Salt Lake,Cold coffee,360
+2026-12-13,Salt Lake,Egg roll,360
+2026-12-13,Salt Lake,Masala chai,120
+2026-12-13,Salt Lake,Fish fry,150
+2026-12-13,Salt Lake,Cold coffee,180
+2026-12-13,Salt Lake,Masala chai,80
+2026-12-13,Salt Lake,Egg roll,240
+2026-12-13,Salt Lake,Fish fry,150
+2026-12-13,Salt Lake,Masala chai,120
+2026-12-13,Salt Lake,Cold coffee,360
+2026-12-13,Salt Lake,Egg roll,240
+2026-12-13,Salt Lake,Cold coffee,540
+2026-12-13,Salt Lake,Fish fry,450
+2026-12-13,Salt Lake,Masala chai,120
+2026-12-13,Salt Lake,Fish fry,300
+2026-12-13,Salt Lake,Cold coffee,540
+2026-12-13,Salt Lake,Masala chai,120
+2026-12-13,Salt Lake,Egg roll,240
+2026-12-13,Salt Lake,Cold coffee,540
+2026-12-13,Salt Lake,Fish fry,450
+2026-12-13,Gariahat,Fish fry,300
+2026-12-13,Gariahat,Egg roll,360
+2026-12-13,Gariahat,Fish fry,450
+2026-12-13,Gariahat,Cold coffee,540
+2026-12-13,Gariahat,Fish fry,300
+2026-12-13,Gariahat,Cold coffee,540
+2026-12-13,Gariahat,Cold coffee,180
+2026-12-13,Gariahat,Fish fry,150
+2026-12-13,Gariahat,Fish fry,150
+2026-12-13,Gariahat,Masala chai,80
+2026-12-13,Gariahat,Masala chai,40
+2026-12-13,Gariahat,Egg roll,120
+2026-12-13,Gariahat,Cold coffee,180
+2026-12-13,Gariahat,Cold coffee,540
+2026-12-13,Gariahat,Fish fry,150
+2026-12-13,Gariahat,Egg roll,240
+2026-12-13,Gariahat,Masala chai,120
+2026-12-14,Park Street,Cold coffee,540
+2026-12-14,Park Street,Fish fry,450
+2026-12-14,Park Street,Fish fry,150
+2026-12-14,Park Street,Egg roll,120
+2026-12-14,Park Street,Masala chai,120
+2026-12-14,Park Street,Egg roll,240
+2026-12-14,Park Street,Masala chai,120
+2026-12-14,Park Street,Fish fry,150
+2026-12-14,Park Street,Fish fry,300
+2026-12-14,Park Street,Masala chai,40
+2026-12-14,Park Street,Egg roll,360
+2026-12-14,Park Street,Cold coffee,360
+2026-12-14,Park Street,Egg roll,240
+2026-12-14,Park Street,Egg roll,360
+2026-12-14,Park Street,Cold coffee,540
+2026-12-14,Salt Lake,Fish fry,300
+2026-12-14,Salt Lake,Fish fry,300
+2026-12-14,Salt Lake,Fish fry,450
+2026-12-14,Salt Lake,Cold coffee,180
+2026-12-14,Salt Lake,Masala chai,120
+2026-12-14,Salt Lake,Cold coffee,180
+2026-12-14,Salt Lake,Fish fry,300
+2026-12-14,Salt Lake,Cold coffee,180
+2026-12-14,Salt Lake,Fish fry,150
+2026-12-14,Salt Lake,Cold coffee,180
+2026-12-14,Salt Lake,Masala chai,40
+2026-12-14,Salt Lake,Fish fry,450
+2026-12-14,Salt Lake,Egg roll,120
+2026-12-14,Salt Lake,Egg roll,240
+2026-12-14,Salt Lake,Egg roll,120
+2026-12-14,Salt Lake,Masala chai,120
+2026-12-14,Salt Lake,Cold coffee,180
+2026-12-14,Salt Lake,Fish fry,300
+2026-12-14,Salt Lake,Cold coffee,180
+2026-12-14,Salt Lake,Masala chai,80
+2026-12-14,Salt Lake,Fish fry,150
+2026-12-14,Gariahat,Egg roll,120
+2026-12-14,Gariahat,Masala chai,80
+2026-12-14,Gariahat,Masala chai,40
+2026-12-14,Gariahat,Masala chai,120
+2026-12-14,Gariahat,Cold coffee,180
+2026-12-14,Gariahat,Cold coffee,540
+2026-12-14,Gariahat,Masala chai,80
+2026-12-14,Gariahat,Masala chai,40
+2026-12-14,Gariahat,Egg roll,360
+2026-12-14,Gariahat,Cold coffee,540
+2026-12-14,Gariahat,Masala chai,120
+2026-12-14,Gariahat,Masala chai,80
+2026-12-14,Gariahat,Egg roll,240
+2026-12-15,Park Street,Egg roll,360
+2026-12-15,Park Street,Cold coffee,360
+2026-12-15,Park Street,Masala chai,40
+2026-12-15,Park Street,Fish fry,450
+2026-12-15,Park Street,Egg roll,120
+2026-12-15,Park Street,Masala chai,80
+2026-12-15,Park Street,Egg roll,240
+2026-12-15,Park Street,Cold coffee,540
+2026-12-15,Park Street,Masala chai,120
+2026-12-15,Park Street,Masala chai,40
+2026-12-15,Park Street,Egg roll,120
+2026-12-15,Park Street,Masala chai,120
+2026-12-15,Park Street,Cold coffee,180
+2026-12-15,Park Street,Fish fry,150
+2026-12-15,Park Street,Cold coffee,540
+2026-12-15,Salt Lake,Fish fry,150
+2026-12-15,Salt Lake,Egg roll,360
+2026-12-15,Salt Lake,Masala chai,40
+2026-12-15,Salt Lake,Fish fry,300
+2026-12-15,Salt Lake,Egg roll,240
+2026-12-15,Salt Lake,Fish fry,450
+2026-12-15,Salt Lake,Masala chai,80
+2026-12-15,Salt Lake,Masala chai,120
+2026-12-15,Salt Lake,Masala chai,80
+2026-12-15,Salt Lake,Masala chai,120
+2026-12-15,Salt Lake,Cold coffee,180
+2026-12-15,Salt Lake,Fish fry,150
+2026-12-15,Salt Lake,Egg roll,240
+2026-12-15,Salt Lake,Cold coffee,540
+2026-12-15,Salt Lake,Egg roll,120
+2026-12-15,Salt Lake,Masala chai,120
+2026-12-15,Salt Lake,Egg roll,120
+2026-12-15,Salt Lake,Fish fry,450
+2026-12-15,Salt Lake,Fish fry,150
+2026-12-15,Gariahat,Masala chai,120
+2026-12-15,Gariahat,Cold coffee,540
+2026-12-15,Gariahat,Masala chai,80
+2026-12-15,Gariahat,Cold coffee,180
+2026-12-15,Gariahat,Egg roll,240
+2026-12-15,Gariahat,Masala chai,120
+2026-12-15,Gariahat,Masala chai,40
+2026-12-15,Gariahat,Egg roll,240
+2026-12-15,Gariahat,Egg roll,120
+2026-12-15,Gariahat,Egg roll,240
+2026-12-15,Gariahat,Masala chai,40
+2026-12-15,Gariahat,Fish fry,150
+2026-12-16,Park Street,Fish fry,450
+2026-12-16,Park Street,Fish fry,300
+2026-12-16,Park Street,Egg roll,240
+2026-12-16,Park Street,Masala chai,80
+2026-12-16,Park Street,Fish fry,300
+2026-12-16,Park Street,Fish fry,300
+2026-12-16,Park Street,Cold coffee,540
+2026-12-16,Park Street,Egg roll,360
+2026-12-16,Park Street,Cold coffee,360
+2026-12-16,Park Street,Cold coffee,360
+2026-12-16,Park Street,Fish fry,450
+2026-12-16,Park Street,Fish fry,150
+2026-12-16,Park Street,Fish fry,300
+2026-12-16,Park Street,Cold coffee,180
+2026-12-16,Park Street,Masala chai,80
+2026-12-16,Salt Lake,Fish fry,300
+2026-12-16,Salt Lake,Masala chai,40
+2026-12-16,Salt Lake,Fish fry,300
+2026-12-16,Salt Lake,Masala chai,120
+2026-12-16,Salt Lake,Egg roll,120
+2026-12-16,Salt Lake,Masala chai,80
+2026-12-16,Salt Lake,Egg roll,120
+2026-12-16,Salt Lake,Fish fry,450
+2026-12-16,Salt Lake,Egg roll,360
+2026-12-16,Salt Lake,Masala chai,120
+2026-12-16,Salt Lake,Egg roll,120
+2026-12-16,Salt Lake,Egg roll,360
+2026-12-16,Salt Lake,Fish fry,150
+2026-12-16,Salt Lake,Masala chai,80
+2026-12-16,Salt Lake,Egg roll,240
+2026-12-16,Salt Lake,Egg roll,360
+2026-12-16,Salt Lake,Cold coffee,360
+2026-12-16,Salt Lake,Masala chai,120
+2026-12-16,Gariahat,Masala chai,80
+2026-12-16,Gariahat,Masala chai,120
+2026-12-16,Gariahat,Egg roll,120
+2026-12-16,Gariahat,Masala chai,120
+2026-12-16,Gariahat,Fish fry,150
+2026-12-16,Gariahat,Masala chai,120
+2026-12-16,Gariahat,Cold coffee,540
+2026-12-16,Gariahat,Masala chai,120
+2026-12-16,Gariahat,Fish fry,450
+2026-12-16,Gariahat,Egg roll,360
+2026-12-17,Park Street,Cold coffee,360
+2026-12-17,Park Street,Egg roll,240
+2026-12-17,Park Street,Masala chai,120
+2026-12-17,Park Street,Fish fry,150
+2026-12-17,Park Street,Masala chai,40
+2026-12-17,Park Street,Egg roll,240
+2026-12-17,Park Street,Masala chai,120
+2026-12-17,Park Street,Cold coffee,540
+2026-12-17,Park Street,Fish fry,150
+2026-12-17,Park Street,Masala chai,40
+2026-12-17,Park Street,Fish fry,300
+2026-12-17,Park Street,Fish fry,300
+2026-12-17,Park Street,Fish fry,450
+2026-12-17,Park Street,Egg roll,120
+2026-12-17,Park Street,Egg roll,360
+2026-12-17,Salt Lake,Masala chai,40
+2026-12-17,Salt Lake,Fish fry,150
+2026-12-17,Salt Lake,Cold coffee,180
+2026-12-17,Salt Lake,Egg roll,240
+2026-12-17,Salt Lake,Egg roll,120
+2026-12-17,Salt Lake,Egg roll,240
+2026-12-17,Salt Lake,Cold coffee,180
+2026-12-17,Salt Lake,Cold coffee,180
+2026-12-17,Salt Lake,Egg roll,360
+2026-12-17,Salt Lake,Egg roll,240
+2026-12-17,Salt Lake,Cold coffee,540
+2026-12-17,Salt Lake,Egg roll,120
+2026-12-17,Salt Lake,Egg roll,120
+2026-12-17,Salt Lake,Fish fry,450
+2026-12-17,Salt Lake,Fish fry,450
+2026-12-17,Salt Lake,Cold coffee,540
+2026-12-17,Salt Lake,Cold coffee,540
+2026-12-17,Salt Lake,Masala chai,40
+2026-12-17,Salt Lake,Egg roll,360
+2026-12-17,Salt Lake,Fish fry,150
+2026-12-17,Salt Lake,Egg roll,120
+2026-12-17,Gariahat,Fish fry,150
+2026-12-17,Gariahat,Egg roll,120
+2026-12-17,Gariahat,Egg roll,360
+2026-12-17,Gariahat,Egg roll,360
+2026-12-17,Gariahat,Masala chai,80
+2026-12-17,Gariahat,Cold coffee,540
+2026-12-17,Gariahat,Masala chai,40
+2026-12-17,Gariahat,Masala chai,120
+2026-12-17,Gariahat,Egg roll,240
+2026-12-17,Gariahat,Masala chai,80
+2026-12-17,Gariahat,Cold coffee,360
+2026-12-17,Gariahat,Egg roll,120
+2026-12-18,Park Street,Masala chai,120
+2026-12-18,Park Street,Fish fry,300
+2026-12-18,Park Street,Cold coffee,180
+2026-12-18,Park Street,Egg roll,120
+2026-12-18,Park Street,Fish fry,450
+2026-12-18,Park Street,Fish fry,450
+2026-12-18,Park Street,Masala chai,120
+2026-12-18,Park Street,Egg roll,360
+2026-12-18,Park Street,Fish fry,300
+2026-12-18,Park Street,Fish fry,150
+2026-12-18,Park Street,Egg roll,360
+2026-12-18,Park Street,Egg roll,240
+2026-12-18,Park Street,Cold coffee,180
+2026-12-18,Park Street,Fish fry,450
+2026-12-18,Park Street,Fish fry,300
+2026-12-18,Park Street,Fish fry,450
+2026-12-18,Park Street,Cold coffee,540
+2026-12-18,Gariahat,Cold coffee,540
+2026-12-18,Gariahat,Fish fry,150
+2026-12-18,Gariahat,Fish fry,300
+2026-12-18,Gariahat,Masala chai,120
+2026-12-18,Gariahat,Fish fry,450
+2026-12-18,Gariahat,Cold coffee,180
+2026-12-18,Gariahat,Cold coffee,180
+2026-12-18,Gariahat,Egg roll,360
+2026-12-18,Gariahat,Fish fry,150
+2026-12-18,Gariahat,Egg roll,120
+2026-12-18,Gariahat,Masala chai,120
+2026-12-18,Gariahat,Egg roll,360
+2026-12-19,Park Street,Fish fry,300
+2026-12-19,Park Street,Egg roll,360
+2026-12-19,Park Street,Cold coffee,180
+2026-12-19,Park Street,Fish fry,450
+2026-12-19,Park Street,Fish fry,300
+2026-12-19,Park Street,Cold coffee,360
+2026-12-19,Park Street,Cold coffee,180
+2026-12-19,Park Street,Fish fry,150
+2026-12-19,Park Street,Cold coffee,360
+2026-12-19,Park Street,Egg roll,360
+2026-12-19,Park Street,Masala chai,40
+2026-12-19,Park Street,Cold coffee,360
+2026-12-19,Park Street,Masala chai,80
+2026-12-19,Park Street,Fish fry,450
+2026-12-19,Park Street,Egg roll,240
+2026-12-19,Park Street,Masala chai,120
+2026-12-19,Park Street,Egg roll,360
+2026-12-19,Park Street,Cold coffee,360
+2026-12-19,Park Street,Egg roll,360
+2026-12-19,Gariahat,Cold coffee,180
+2026-12-19,Gariahat,Egg roll,240
+2026-12-19,Gariahat,Fish fry,150
+2026-12-19,Gariahat,Fish fry,450
+2026-12-19,Gariahat,Masala chai,120
+2026-12-19,Gariahat,Cold coffee,360
+2026-12-19,Gariahat,Cold coffee,360
+2026-12-19,Gariahat,Cold coffee,360
+2026-12-19,Gariahat,Fish fry,450
+2026-12-19,Gariahat,Egg roll,240
+2026-12-19,Gariahat,Masala chai,80
+2026-12-19,Gariahat,Masala chai,80
+2026-12-19,Gariahat,Fish fry,150
+2026-12-19,Gariahat,Cold coffee,360
+2026-12-19,Gariahat,Cold coffee,540
+2026-12-20,Park Street,Masala chai,80
+2026-12-20,Park Street,Cold coffee,540
+2026-12-20,Park Street,Cold coffee,360
+2026-12-20,Park Street,Egg roll,240
+2026-12-20,Park Street,Cold coffee,180
+2026-12-20,Park Street,Masala chai,40
+2026-12-20,Park Street,Egg roll,240
+2026-12-20,Park Street,Cold coffee,360
+2026-12-20,Park Street,Egg roll,240
+2026-12-20,Park Street,Masala chai,40
+2026-12-20,Park Street,Fish fry,450
+2026-12-20,Park Street,Fish fry,450
+2026-12-20,Park Street,Cold coffee,360
+2026-12-20,Park Street,Cold coffee,360
+2026-12-20,Park Street,Masala chai,80
+2026-12-20,Park Street,Fish fry,450
+2026-12-20,Park Street,Egg roll,240
+2026-12-20,Park Street,Cold coffee,180
+2026-12-20,Park Street,Egg roll,360
+2026-12-20,Park Street,Fish fry,300
+2026-12-20,Salt Lake,Fish fry,450
+2026-12-20,Salt Lake,Egg roll,240
+2026-12-20,Salt Lake,Egg roll,360
+2026-12-20,Salt Lake,Masala chai,80
+2026-12-20,Salt Lake,Cold coffee,360
+2026-12-20,Salt Lake,Fish fry,150
+2026-12-20,Salt Lake,Masala chai,80
+2026-12-20,Salt Lake,Egg roll,240
+2026-12-20,Salt Lake,Fish fry,300
+2026-12-20,Salt Lake,Egg roll,240
+2026-12-20,Salt Lake,Cold coffee,540
+2026-12-20,Salt Lake,Cold coffee,360
+2026-12-20,Salt Lake,Masala chai,120
+2026-12-20,Salt Lake,Masala chai,40
+2026-12-20,Salt Lake,Egg roll,360
+2026-12-20,Salt Lake,Fish fry,450
+2026-12-20,Salt Lake,Fish fry,450
+2026-12-20,Salt Lake,Masala chai,40
+2026-12-20,Salt Lake,Egg roll,360
+2026-12-20,Salt Lake,Masala chai,120
+2026-12-20,Salt Lake,Cold coffee,180
+2026-12-20,Salt Lake,Masala chai,40
+2026-12-20,Salt Lake,Egg roll,240
+2026-12-20,Salt Lake,Egg roll,360
+2026-12-20,Gariahat,Egg roll,360
+2026-12-20,Gariahat,Fish fry,300
+2026-12-20,Gariahat,Cold coffee,180
+2026-12-20,Gariahat,Masala chai,40
+2026-12-20,Gariahat,Masala chai,80
+2026-12-20,Gariahat,Cold coffee,540
+2026-12-20,Gariahat,Egg roll,120
+2026-12-20,Gariahat,Fish fry,150
+2026-12-20,Gariahat,Fish fry,450
+2026-12-20,Gariahat,Egg roll,120
+2026-12-20,Gariahat,Masala chai,40
+2026-12-20,Gariahat,Fish fry,450
+2026-12-20,Gariahat,Egg roll,120
+2026-12-20,Gariahat,Egg roll,240
+2026-12-20,Gariahat,Cold coffee,180
+2026-12-20,Gariahat,Egg roll,240
