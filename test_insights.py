@@ -15,6 +15,7 @@ import os
 import re
 import tempfile
 import time
+from datetime import date, datetime, timedelta
 
 # Use the small sample file with a tiny cap so the suite is fast and deterministic.
 os.environ.setdefault("DATAPULSE_DATA_FILE", "./data_100k.csv")
@@ -30,6 +31,7 @@ from fastapi.testclient import TestClient
 
 import main
 import insights as insights_mod
+import weekly
 
 TEST_USER = "user-aaaa-1111"
 
@@ -1096,3 +1098,124 @@ def test_deleting_the_account_data_removes_share_links():
     token = client.post(f"/datasets/{ds}/share", json={}, headers=mine).json()["url"].split("/")[-1]
     main.db.delete_user_data("share-del")
     assert _anon(f"/shared/{token}").status_code == 404
+
+
+# --------------------------------------------------------------------------
+# The Monday email.
+# --------------------------------------------------------------------------
+
+MONDAY = date(2026, 12, 21)  # "this" Monday in these tests; last week is 14-20 December
+
+
+def _shop_csv(skip=(), extra=()):
+    """Two shops, 14 days. Each sells 100 a day the week before, 90 last week."""
+    rows = ["date,shop,amount"]
+    for i in range(14):
+        day = date(2026, 12, 7) + timedelta(days=i)
+        for shop in ("Park Street", "Salt Lake"):
+            if (shop, day.day) not in skip:
+                rows += [f"{day},{shop},{50 if i < 7 else 45}"] * 2
+    return "\n".join([*rows, *extra])
+
+
+@contextlib.contextmanager
+def _weekly_sheet(monkeypatch, body, when=datetime(2026, 12, 21, 9, 0, tzinfo=weekly.IST), user="wk", schedule="s3cret"):
+    monkeypatch.setattr(main, "_reject_if_private", lambda host: None)
+    monkeypatch.setattr(main, "_now_ist", lambda: when)
+    monkeypatch.setattr(main, "REFRESH_SECRET", schedule)
+    state = {"body": body, "ctype": "text/csv"}
+    h = {"Authorization": f"Bearer {_token(sub=user, email=f'{user}@example.com')}"}
+    with _csv_server(state) as url:
+        ds = client.post("/datasets/url", json={"url": url, "name": "Café sales"}, headers=h).json()["dataset_id"]
+        yield ds, h, state
+    client.delete("/account", headers=h)
+
+
+def _job(path):
+    return client.post(f"/internal/weekly/{path}", headers={"X-Refresh-Secret": "s3cret"})
+
+
+def test_weekly_email_reports_the_fall_and_who_caused_it(monkeypatch):
+    skip = [("Salt Lake", 18), ("Salt Lake", 19)]
+    with _weekly_sheet(monkeypatch, _shop_csv(skip)) as (ds, h, _):
+        status = client.get(f"/datasets/{ds}/weekly", headers=h).json()
+        assert status["available"] and not status["active"] and status["metric"] == "amount"
+        on = client.post(f"/datasets/{ds}/weekly", json={"metric": "amount"}, headers=h).json()
+        assert on["active"] and on["email"] == "wk@example.com" and on["next"] == "2026-12-21"
+
+        assert _job("due").json()["due"] == [ds]
+        m = _job(f"{ds}/build").json()["message"]
+        # 1,400 the week before; last week 12 of 14 shop-days at 90 = 1,080.
+        assert m["to"] == "wk@example.com"
+        assert m["subject"] == "Amount fell 23% last week (Café sales)"
+        assert "The total was 1,080, down from 1,400 the week before." in m["text"]
+        assert "Salt Lake fell the most, from 700 to 450." in m["text"]
+        assert "Salt Lake has no rows for Friday and Saturday." in m["text"]
+        assert f"/stop/{m['stop_token']}" in m["html"] and m["stop_token"] in m["text"]
+
+        # Once it is marked as sent, it can't go out again this week.
+        assert _job(f"{ds}/sent?week={m['week']}").json() == {"ok": True}
+        assert _job("due").json()["due"] == []
+        assert _job(f"{ds}/build").json()["message"] is None
+        assert client.get(f"/datasets/{ds}/weekly", headers=h).json()["next"] == "2026-12-28"
+
+        # Unsubscribing works signed out, and for good.
+        assert TestClient(main.app).post(f"/weekly/stop/{m['stop_token']}").json() == {"stopped": True}
+        assert client.get(f"/datasets/{ds}/weekly", headers=h).json()["active"] is False
+
+
+def test_weekly_email_quiet_odd_and_empty_weeks(monkeypatch):
+    base = _shop_csv().replace(",45", ",49")
+    odd = _shop_csv(extra=["2026-12-16,Park Street,50000"])
+    for body, expect in (
+        (base, ["A quiet week", "Nothing unusual happened."]),
+        (odd, ["One row is far above the rest: 50,000 on 16 December", "the week's total is 1,260."]),
+        ("\n".join(x for x in base.split("\n") if "-12-1" not in x and "-12-20" not in x),
+         ["No rows from last week"]),
+    ):
+        with _weekly_sheet(monkeypatch, body) as (ds, h, _):
+            client.post(f"/datasets/{ds}/weekly", json={"metric": "amount"}, headers=h)
+            text = _job(f"{ds}/build").json()["message"]["text"]
+            for part in expect:
+                assert part in text, text
+
+
+def test_weekly_email_escapes_what_the_sheet_says(monkeypatch):
+    body = _shop_csv([("Salt Lake", 18)]).replace("Salt Lake", "<img src=x>")
+    with _weekly_sheet(monkeypatch, body) as (ds, h, _):
+        html = client.get(f"/datasets/{ds}/weekly/preview", params={"metric": "amount"}, headers=h).json()["html"]
+        assert "&lt;img src=x&gt;" in html and "<img src=x>" not in html
+
+
+def test_weekly_email_waits_when_the_sheet_is_unreachable_then_says_so(monkeypatch):
+    with _weekly_sheet(monkeypatch, _shop_csv()) as (ds, h, state):
+        client.post(f"/datasets/{ds}/weekly", json={"metric": "amount"}, headers=h)
+        state["ctype"] = "text/html"
+        assert _job(f"{ds}/build").json() == {"message": None, "retry": True}
+        monkeypatch.setattr(main, "_now_ist", lambda: datetime(2026, 12, 21, 11, 45, tzinfo=weekly.IST))
+        assert "couldn't read your sheet" in _job(f"{ds}/build").json()["message"]["subject"]
+    assert not [t for (t,) in main.con.execute("SELECT table_name FROM information_schema.tables").fetchall()
+                if t.startswith("wk_")]
+
+
+def test_weekly_email_is_only_for_the_owner_on_mondays(monkeypatch):
+    with _weekly_sheet(monkeypatch, _shop_csv(), datetime(2026, 12, 23, 9, 0, tzinfo=weekly.IST)) as (ds, h, _):
+        stranger = {"Authorization": f"Bearer {_token(sub='wk-other')}"}
+        guest = {"Authorization": f"Bearer {_token(sub='wk', email='')}"}
+        body = {"metric": "amount"}
+        assert client.post(f"/datasets/{ds}/weekly", json=body, headers=stranger).status_code == 403
+        assert client.get(f"/datasets/{ds}/weekly/preview", params=body, headers=stranger).status_code == 403
+        assert client.post(f"/datasets/{ds}/weekly", json=body, headers=guest).status_code == 403
+        assert client.post(f"/datasets/{ds}/weekly", json={"metric": "nope"}, headers=h).status_code == 400
+        assert client.post(f"/datasets/{ds}/weekly", json=body, headers=h).json()["next"] == "2026-12-28"
+        assert _job("due").json()["due"] == []            # a Wednesday
+        assert _job("due?early=true").json()["due"] == [ds]
+        assert client.post("/internal/weekly/due").status_code == 403
+        assert client.post(f"/internal/weekly/{ds}/build").status_code == 403
+    assert main.db.get_weekly(ds) is None                 # deleting the account deletes it
+
+
+def test_weekly_email_needs_a_linked_sheet():
+    ds = _paste("date,amount\n2026-12-01,5\n2026-12-02,6\n")
+    assert client.get(f"/datasets/{ds}/weekly").json()["reason"] == "not_linked"
+    assert client.post(f"/datasets/{ds}/weekly", json={"metric": "amount"}).status_code == 400

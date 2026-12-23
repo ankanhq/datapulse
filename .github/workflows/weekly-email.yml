@@ -1,0 +1,46 @@
+name: weekly-email
+
+# Sends the Monday email. The API's free host can't reach mail servers, so it
+# writes each email and this job sends it through Gmail (scripts/send_weekly.py).
+#
+# Three runs on Monday morning, India time (8:13, 9:43 and 11:43), because GitHub
+# can start scheduled jobs late or skip one. Each email goes out once: later runs
+# only pick up what is still unsent.
+#
+# Repo secrets: REFRESH_SECRET (same value as on Render) and SMTP_PASSWORD (a
+# Google app password for the sending account).
+#
+# GitHub turns scheduled workflows off after 60 days without a commit. If that
+# happens, turn this one back on under Actions.
+on:
+  schedule:
+    - cron: "43 2 * * 1"
+    - cron: "13 4 * * 1"
+    - cron: "13 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      early:
+        description: "Send this week's emails now, even if it isn't Monday"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-email
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send what is due
+        env:
+          API_URL: ${{ vars.API_URL || 'https://datapulse-api-gm5r.onrender.com' }}
+          SMTP_USER: ${{ vars.SMTP_USER || 'rowmirasupport@gmail.com' }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          REFRESH_SECRET: ${{ secrets.REFRESH_SECRET }}
+          EARLY: ${{ inputs.early }}
+        run: python3 scripts/send_weekly.py

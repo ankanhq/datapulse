@@ -29,7 +29,7 @@ import urllib.request
 import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any, Iterator, Optional
 from urllib.parse import urlparse
 
@@ -42,6 +42,7 @@ from pydantic import BaseModel
 import auth
 import db
 import insights as insights_mod
+import weekly
 
 # ---------------------------------------------------------------------------
 # Configuration (environment-driven so deployments need no code changes).
@@ -245,6 +246,16 @@ def require_user(authorization: Optional[str] = Header(None)) -> str:
         return auth.user_id_from_token(token)
     except auth.AuthError:
         raise HTTPException(status_code=401, detail="Invalid or expired session. Please sign in again.")
+
+
+def require_email(authorization: Optional[str] = Header(None)) -> str:
+    """The signed-in person's own address, from the verified token. Guests have none."""
+    require_user(authorization)
+    claims = auth.verify_token(authorization.split(" ", 1)[1].strip())
+    email = (claims.get("email") or "").strip()
+    if not email or claims.get("is_anonymous"):
+        raise HTTPException(status_code=403, detail="Sign in first, so Rowmira knows where to send the email.")
+    return email
 
 
 def _is_expired(ds: Dataset) -> bool:
@@ -861,6 +872,11 @@ def set_auto_refresh(dataset_id: str, req: AutoRefreshRequest,
     }
 
 
+def _require_scheduler(secret: Optional[str]) -> None:
+    if not REFRESH_SECRET or not secret or not hmac.compare_digest(secret, REFRESH_SECRET):
+        raise HTTPException(status_code=403, detail="Forbidden.")
+
+
 @app.post("/internal/refresh-due")
 def internal_refresh_due(
     x_refresh_secret: Optional[str] = Header(None),
@@ -873,10 +889,7 @@ def internal_refresh_due(
     daily = 24h). Resilient by design: each dataset is refreshed in isolation and
     an individual failure is recorded and skipped, never aborting the whole run.
     """
-    if not REFRESH_SECRET or not x_refresh_secret or not hmac.compare_digest(
-        x_refresh_secret, REFRESH_SECRET
-    ):
-        raise HTTPException(status_code=403, detail="Forbidden.")
+    _require_scheduler(x_refresh_secret)
 
     now = time.time()
     candidates = db.list_due_datasets()
@@ -1574,6 +1587,179 @@ def view_shared(token: str, response: Response) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="This link is off, or it was never made.")
     response.headers["Cache-Control"] = "no-store"
     return {**share["payload"], "shared_at": share["created_at"]}
+
+
+# ---------------------------------------------------------------------------
+# Monday email — what changed last week in a linked sheet. Render's free tier
+# can't reach mail servers, so a GitHub Action (weekly-email.yml) asks for each
+# finished email and sends it.
+# ---------------------------------------------------------------------------
+
+MAX_WEEKLY_PER_USER = 5
+
+
+class WeeklyRequest(BaseModel):
+    metric: str
+
+
+def _now_ist() -> datetime:
+    return datetime.now(weekly.IST)
+
+
+def _weekly_meta(dataset_id: str, user_id: str) -> dict:
+    meta = db.get_dataset(dataset_id)
+    if meta is None:
+        raise HTTPException(status_code=404, detail="Dataset not found.")
+    if meta["user_id"] != user_id:
+        raise HTTPException(status_code=403, detail="You don't have access to this dataset.")
+    return meta
+
+
+def _weekly_blocker(meta: dict) -> Optional[str]:
+    """Why this file can't have a Monday email, or None if it can."""
+    if meta["source"] != "url" or not meta["source_url"]:
+        return "not_linked"
+    if weekly.date_column(meta["schema"]) is None:
+        return "no_dates"
+    return None
+
+
+def _weekly_status(meta: dict) -> dict[str, Any]:
+    blocker = _weekly_blocker(meta)
+    if blocker:
+        return {"available": False, "reason": blocker, "active": False}
+    row = db.get_weekly(meta["id"])
+    choices = weekly.metric_choices(meta["schema"])
+    out = {"available": True, "active": row is not None, "choices": choices,
+           "metric": row["metric"] if row else choices[0]["value"]}
+    if row:
+        now = _now_ist()
+        first = weekly.next_send(now)
+        if row["last_week"] == first.isoformat():  # today's has already gone
+            first += timedelta(days=7)
+        out.update(email=row["email"], next=first.isoformat())
+    return out
+
+
+def _check_metric(meta: dict, metric: str) -> str:
+    if metric not in {c["value"] for c in weekly.metric_choices(meta["schema"])}:
+        raise HTTPException(status_code=400, detail="That column isn't in this sheet. Pick another one.")
+    return metric
+
+
+@app.get("/datasets/{dataset_id}/weekly")
+def get_weekly(dataset_id: str, user: str = Depends(require_user)) -> dict[str, Any]:
+    return _weekly_status(_weekly_meta(dataset_id, user))
+
+
+@app.post("/datasets/{dataset_id}/weekly")
+def turn_on_weekly(dataset_id: str, req: WeeklyRequest, user: str = Depends(require_user),
+                   email: str = Depends(require_email)) -> dict[str, Any]:
+    """Turn the Monday email on, or change the column it follows. It only ever goes
+    to the owner's own sign-in address, so nobody can point it at someone else."""
+    meta = _weekly_meta(dataset_id, user)
+    if _weekly_blocker(meta):
+        raise HTTPException(status_code=400, detail="The Monday email needs a linked Google Sheet with a date column.")
+    metric = _check_metric(meta, req.metric)
+    if db.get_weekly(dataset_id) is None and db.count_weekly(user) >= MAX_WEEKLY_PER_USER:
+        raise HTTPException(status_code=400, detail=f"You can have {MAX_WEEKLY_PER_USER} Monday emails. "
+                                                    "Turn one off first.")
+    db.save_weekly(uuid.uuid4().hex, user, dataset_id, email, metric)
+    return _weekly_status(meta)
+
+
+@app.delete("/datasets/{dataset_id}/weekly")
+def turn_off_weekly(dataset_id: str, user: str = Depends(require_user)) -> dict[str, Any]:
+    meta = _weekly_meta(dataset_id, user)
+    db.delete_weekly(dataset_id, user)
+    return _weekly_status(meta)
+
+
+@app.get("/datasets/{dataset_id}/weekly/preview")
+def preview_weekly(dataset_id: str, metric: str, user: str = Depends(require_user)) -> dict[str, Any]:
+    """The email as it would look now. If last week is empty, use the latest week
+    that has rows and say so, so there is something to judge."""
+    meta = _weekly_meta(dataset_id, user)
+    if _weekly_blocker(meta):
+        raise HTTPException(status_code=400, detail="The Monday email needs a linked Google Sheet with a date column.")
+    _check_metric(meta, metric)
+    ds = _get_dataset(dataset_id, user)
+    cur = _cursor()
+    start = last = weekly.monday(_now_ist().date()) - timedelta(days=7)
+    d = weekly.digest(cur, ds.table, ds.columns, metric, start)
+    if not d["now_rows"]:
+        when = f"CAST({_qi(weekly.date_column(ds.columns))} AS DATE)"
+        latest = cur.execute(f"SELECT MAX({when}) FROM {_qi(ds.table)} WHERE {when} < ?", [start]).fetchone()[0]
+        if latest is not None:
+            start = weekly.monday(latest)
+            d = weekly.digest(cur, ds.table, ds.columns, metric, start)
+    mail = weekly.render(d, ds.name, _APP_ORIGIN, "#")
+    return {"subject": mail["subject"], "html": mail["html"], "older_week": start != last}
+
+
+@app.post("/weekly/stop/{token}")
+def stop_weekly(token: str) -> dict[str, bool]:
+    """Unsubscribe, signed out. POST only, so mail scanners that open every link
+    can't unsubscribe anyone. The answer is the same for unknown tokens."""
+    if _TOKEN_RE.match(token):
+        db.delete_weekly_by_token(token)
+    return {"stopped": True}
+
+
+@app.post("/internal/weekly/due")
+def weekly_due(early: bool = False, x_refresh_secret: Optional[str] = Header(None)) -> dict[str, Any]:
+    """Scheduler-only: which emails still have to go out this Monday. ``early``
+    skips the day check, for a test run."""
+    _require_scheduler(x_refresh_secret)
+    now = _now_ist()
+    if not early and (now.weekday() != 0 or now.hour < weekly.SEND_HOUR):
+        return {"due": []}
+    return {"due": db.list_weekly_unsent(weekly.monday(now.date()).isoformat())}
+
+
+@app.post("/internal/weekly/{dataset_id}/build")
+def weekly_build(dataset_id: str, x_refresh_secret: Optional[str] = Header(None)) -> dict[str, Any]:
+    """Scheduler-only: read the sheet again and write one email. The rows live in
+    their own table and are dropped before this returns."""
+    _require_scheduler(x_refresh_secret)
+    assert con is not None
+    row, meta = db.get_weekly(dataset_id), db.get_dataset(dataset_id)
+    now = _now_ist()
+    this_monday = weekly.monday(now.date())
+    if row is None or meta is None or row["last_week"] == this_monday.isoformat():
+        return {"message": None}
+    stop = f"{_APP_ORIGIN}/stop/{row['token']}"
+    table, path = f"wk_{uuid.uuid4().hex}", None
+    try:
+        path = _fetch_csv_url(meta["source_url"])
+        with _lock:
+            columns, _ = _build_table_locked(table, path, None)
+        if weekly.date_column(columns) is None:
+            raise HTTPException(status_code=400, detail="The sheet no longer has a column of dates.")
+        d = weekly.digest(_cursor(), table, columns, row["metric"], this_monday - timedelta(days=7))
+        mail = weekly.render(d, meta["name"], _APP_ORIGIN, stop)
+    except HTTPException as exc:
+        # Later runs try again. The last one tells the owner.
+        if now.weekday() == 0 and now.hour < weekly.GIVE_UP_HOUR:
+            return {"message": None, "retry": True}
+        mail = weekly.render_problem(str(exc.detail), meta["name"], _APP_ORIGIN, stop)
+    finally:
+        with _lock:
+            con.execute(f"DROP TABLE IF EXISTS {_qi(table)}")
+        if path:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+    return {"message": {**mail, "to": row["email"], "stop_token": row["token"], "week": this_monday.isoformat()}}
+
+
+@app.post("/internal/weekly/{dataset_id}/sent")
+def weekly_sent(dataset_id: str, week: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$"),
+                x_refresh_secret: Optional[str] = Header(None)) -> dict[str, bool]:
+    _require_scheduler(x_refresh_secret)
+    db.set_weekly_sent(dataset_id, week)
+    return {"ok": True}
 
 
 if __name__ == "__main__":

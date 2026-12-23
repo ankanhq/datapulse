@@ -136,6 +136,22 @@ def _create_tables() -> None:
         # Supabase can expose tables over its own API. Only this server, which
         # owns the table, may read it.
         _exec("ALTER TABLE shares ENABLE ROW LEVEL SECURITY")
+    # Who gets the Monday email: at most one per dataset. Turning it off deletes
+    # the row, and the address with it. last_week is the Monday last sent.
+    _exec(
+        """CREATE TABLE IF NOT EXISTS weekly_emails (
+            token TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            dataset_id TEXT NOT NULL UNIQUE,
+            email TEXT NOT NULL,
+            metric TEXT NOT NULL,
+            last_week TEXT,
+            created_at DOUBLE PRECISION
+        )"""
+    )
+    _exec("CREATE INDEX IF NOT EXISTS idx_weekly_user ON weekly_emails (user_id)")
+    if _backend == "postgres":
+        _exec("ALTER TABLE weekly_emails ENABLE ROW LEVEL SECURITY")
 
 
 # --- datasets --------------------------------------------------------------
@@ -274,10 +290,58 @@ def delete_share(dataset_id: str, user_id: str) -> None:
     _exec("DELETE FROM shares WHERE dataset_id = ? AND user_id = ?", (dataset_id, user_id))
 
 
+# --- Monday email -----------------------------------------------------------
+
+_WEEKLY_COLS = "token, user_id, dataset_id, email, metric, last_week"
+
+
+def _row_to_weekly(row) -> Optional[dict]:  # noqa: ANN001
+    return dict(zip(_WEEKLY_COLS.split(", "), row)) if row else None
+
+
+def save_weekly(token: str, user_id: str, dataset_id: str, email: str, metric: str) -> None:
+    """Turn the email on, or change what it follows. An existing one keeps its
+    token, so the unsubscribe link in emails already sent keeps working."""
+    _exec(
+        "INSERT INTO weekly_emails (token, user_id, dataset_id, email, metric, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (dataset_id) DO UPDATE SET "
+        "email = excluded.email, metric = excluded.metric",
+        (token, user_id, dataset_id, email, metric, time.time()),
+    )
+
+
+def get_weekly(dataset_id: str) -> Optional[dict]:
+    return _row_to_weekly(_exec(
+        f"SELECT {_WEEKLY_COLS} FROM weekly_emails WHERE dataset_id = ?", (dataset_id,)).fetchone())
+
+
+def count_weekly(user_id: str) -> int:
+    return int(_exec("SELECT COUNT(*) FROM weekly_emails WHERE user_id = ?", (user_id,)).fetchone()[0])
+
+
+def list_weekly_unsent(week: str) -> list[str]:
+    """Dataset ids whose email for the Monday ``week`` hasn't gone out."""
+    return [r[0] for r in _exec(
+        "SELECT dataset_id FROM weekly_emails WHERE last_week IS NULL OR last_week <> ? "
+        "ORDER BY created_at", (week,)).fetchall()]
+
+
+def set_weekly_sent(dataset_id: str, week: str) -> None:
+    _exec("UPDATE weekly_emails SET last_week = ? WHERE dataset_id = ?", (week, dataset_id))
+
+
+def delete_weekly(dataset_id: str, user_id: str) -> None:
+    _exec("DELETE FROM weekly_emails WHERE dataset_id = ? AND user_id = ?", (dataset_id, user_id))
+
+
+def delete_weekly_by_token(token: str) -> None:
+    _exec("DELETE FROM weekly_emails WHERE token = ?", (token,))
+
+
 # --- account deletion (GDPR) -----------------------------------------------
 
 def delete_user_data(user_id: str) -> list[str]:
-    """Delete every dataset, report and share link owned by ``user_id``.
+    """Delete every dataset, report, share link and weekly email owned by ``user_id``.
 
     Returns the ids of the deleted datasets so the caller can also drop any live
     in-memory tables. Scoped strictly to the given user — nothing else is touched.
@@ -288,4 +352,5 @@ def delete_user_data(user_id: str) -> list[str]:
         _exec("DELETE FROM datasets WHERE user_id = ?", (user_id,))
         _exec("DELETE FROM reports WHERE user_id = ?", (user_id,))
         _exec("DELETE FROM shares WHERE user_id = ?", (user_id,))
+        _exec("DELETE FROM weekly_emails WHERE user_id = ?", (user_id,))
     return dataset_ids
