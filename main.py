@@ -84,6 +84,9 @@ MAX_REPORT_BYTES = 4 * 1024 * 1024  # guard against oversized report payloads
 # scheduled GitHub Action calls. Unset -> the endpoint refuses every request.
 REFRESH_SECRET = os.getenv("REFRESH_SECRET", "")
 
+# Who may open the admin page: sign-in addresses, comma-separated. Unset -> nobody.
+ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
+
 # Auto-refresh cadences and how stale (seconds) a dataset may be before a run
 # re-fetches it. 'off' is absent here so it never becomes due.
 AUTO_REFRESH_MODES = ("off", "hourly", "daily")
@@ -1842,6 +1845,96 @@ def weekly_sent(dataset_id: str, week: str = Query(..., pattern=r"^\d{4}-\d{2}-\
     _require_scheduler(x_refresh_secret)
     db.set_weekly_sent(dataset_id, week)
     return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# Admin — the owner sees who has an account and how much they use, and can block
+# someone. Counts only: nothing here can open another person's file.
+# ---------------------------------------------------------------------------
+
+_USER_ID_RE = re.compile(r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
+
+
+def _is_admin(authorization: Optional[str]) -> bool:
+    """The token's address must be on the list, and Supabase must say that this very
+    account has confirmed it. The token alone isn't enough to trust an address."""
+    user_id = require_user(authorization)
+    claims = auth.verify_token(authorization.split(" ", 1)[1].strip())
+    email = (claims.get("email") or "").strip().lower()
+    if not email or email not in ADMIN_EMAILS or claims.get("is_anonymous"):
+        return False
+    account = auth.get_auth_user(user_id)
+    return (account.get("email") or "").lower() == email and bool(account.get("email_confirmed_at"))
+
+
+def require_admin(authorization: Optional[str] = Header(None)) -> str:
+    try:
+        allowed = _is_admin(authorization)
+    except auth.AdminUnavailable as exc:
+        raise HTTPException(status_code=503, detail="The server can't reach Supabase's account list. "
+                            "Check SUPABASE_SERVICE_ROLE_KEY on Render.") from exc
+    if not allowed:
+        raise HTTPException(status_code=404, detail="Not found.")  # don't confirm the page exists
+    return require_user(authorization)
+
+
+@app.get("/admin/me")
+def admin_me(authorization: Optional[str] = Header(None)) -> dict[str, bool]:
+    """Whether to show the Admin link. Everyone but the owner gets False."""
+    try:
+        return {"admin": _is_admin(authorization)}
+    except auth.AdminUnavailable:
+        return {"admin": False}
+
+
+def _admin_user(u: dict, usage: dict[str, Any], now: datetime) -> dict[str, Any]:
+    until = u.get("banned_until")
+    try:
+        blocked = bool(until) and datetime.fromisoformat(until.replace("Z", "+00:00")) > now
+    except ValueError:
+        blocked = False
+    providers = (u.get("app_metadata") or {}).get("providers") or []
+    return {
+        "id": u["id"], "email": u.get("email") or None, "guest": bool(u.get("is_anonymous")),
+        "providers": [str(p) for p in providers], "joined": u.get("created_at"),
+        "last_sign_in": u.get("last_sign_in_at"), "blocked": blocked,
+        **{k: usage.get(k, 0) for k in ("files", "shares", "emails")}, "last_file": usage.get("last_file"),
+    }
+
+
+@app.get("/admin/users")
+def admin_users(response: Response, admin: str = Depends(require_admin)) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        found, cut = auth.list_auth_users()
+    except auth.AdminUnavailable as exc:
+        raise HTTPException(status_code=503, detail="Supabase didn't send the account list. Try again.") from exc
+    usage = db.usage_by_user()
+    now = datetime.now(weekly.IST)
+    users = [_admin_user(u, usage.get(u["id"], {}), now) for u in found if u.get("id")]
+    users.sort(key=lambda u: u["joined"] or "", reverse=True)
+    return {"users": users, "cut": cut, "you": admin}
+
+
+class BlockRequest(BaseModel):
+    blocked: bool
+
+
+@app.post("/admin/users/{user_id}/block")
+def admin_block(user_id: str, req: BlockRequest, admin: str = Depends(require_admin)) -> dict[str, bool]:
+    """Block someone, which also ends their share links and Monday emails, or let
+    them back in. Links and emails stay off after unblocking."""
+    if not _USER_ID_RE.match(user_id):
+        raise HTTPException(status_code=400, detail="That isn't an account id.")
+    if user_id == admin:
+        raise HTTPException(status_code=400, detail="You can't block yourself.")
+    try:
+        auth.set_blocked(user_id, req.blocked)
+    except auth.AdminUnavailable as exc:
+        raise HTTPException(status_code=503, detail="Supabase didn't make that change. Try again.") from exc
+    if req.blocked:
+        db.stop_sending(user_id)
+    return {"blocked": req.blocked}
 
 
 if __name__ == "__main__":

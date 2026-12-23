@@ -138,3 +138,46 @@ def delete_auth_user(user_id: str) -> bool:
             return resp.status in (200, 204)
     except Exception:  # noqa: BLE001 - any failure -> report not-removed
         return False
+
+
+# --- the owner's admin page ------------------------------------------------
+
+class AdminUnavailable(Exception):
+    """Supabase's admin API can't be used: no service-role key, or it refused."""
+
+
+def _admin(method: str, path: str, body: Optional[dict] = None) -> tuple[dict, dict]:
+    """Call Supabase's admin API. Returns (json, headers)."""
+    if not (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY):
+        raise AdminUnavailable("no key")
+    req = urllib.request.Request(
+        f"{SUPABASE_URL}/auth/v1/admin/{path}", method=method,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
+                 "apikey": SUPABASE_SERVICE_ROLE_KEY, "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return json.loads(resp.read() or b"{}"), dict(resp.headers)
+    except Exception as exc:  # noqa: BLE001 - never pass the request on: it holds the key
+        raise AdminUnavailable(type(exc).__name__) from None
+
+
+def list_auth_users(max_pages: int = 10) -> tuple[list[dict], bool]:
+    """Every account, newest first, and whether the list was cut short."""
+    users: list[dict] = []
+    for page in range(1, max_pages + 1):
+        batch = _admin("GET", f"users?page={page}&per_page=200")[0].get("users") or []
+        users += batch
+        if len(batch) < 200:
+            return users, False
+    return users, True
+
+
+def get_auth_user(user_id: str) -> dict:
+    return _admin("GET", f"users/{user_id}")[0]
+
+
+def set_blocked(user_id: str, blocked: bool) -> None:
+    """Stop someone signing in (about 100 years), or let them back in."""
+    _admin("PUT", f"users/{user_id}", {"ban_duration": "876000h" if blocked else "none"})
