@@ -1194,7 +1194,7 @@ def dataset_chart(
         # server-computed floats, safe to inline.
         sql = (
             f"SELECT LEAST({bins - 1}, CAST(FLOOR(({col} - {lo}) / {width}) AS INTEGER)) AS b, "
-            f"COUNT(*) AS count FROM {tbl}{where} WHERE {col} IS NOT NULL "
+            f"COUNT(*) AS count FROM {tbl}{_augment_where(where, f'{col} IS NOT NULL')} "
             f"GROUP BY b ORDER BY b"
         )
         counts = {int(b): int(c) for b, c in cur.execute(sql, params).fetchall()}
