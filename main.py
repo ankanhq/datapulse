@@ -34,7 +34,7 @@ from typing import Any, Iterator, Optional
 from urllib.parse import urlparse
 
 import duckdb
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -1463,6 +1463,117 @@ def get_report(token: str, user: str = Depends(require_user)) -> dict[str, Any]:
     if row["user_id"] != user:
         raise HTTPException(status_code=403, detail="You don't have access to this report.")
     return row["payload"]
+
+
+# ---------------------------------------------------------------------------
+# Share links — the headline findings, readable by anyone who has the link.
+# ---------------------------------------------------------------------------
+
+SHARE_ROWS = 5          # rows shown per finding, and only if the owner says so
+SHARE_COLUMNS = 6
+SHARE_CELL_CHARS = 200
+# The numbers a finding's picture needs (see FindingFigure.jsx). Everything else
+# in supporting_metrics stays private.
+_SHARE_METRICS = ("busiest_weekday_pct", "outlier_count", "max_outlier", "worst_missing_pct",
+                  "pearson_r", "all_clear", "share_pct")
+
+
+class ShareRequest(BaseModel):
+    show_rows: bool = False
+
+
+def _share_columns(names: list[str], involved: list[str]) -> list[str]:
+    """Up to SHARE_COLUMNS names in file order, always keeping the involved ones."""
+    keep = [c for c in involved if c in names][:SHARE_COLUMNS]
+    keep += [c for c in names if c not in keep][:SHARE_COLUMNS - len(keep)]
+    return [c for c in names if c in keep]
+
+
+def _share_payload(ds: Dataset, show_rows: bool) -> dict[str, Any]:
+    """What a visitor sees. Built here from the data, never from what the browser
+    sends, and holding only what the page shows."""
+    report = insights_mod.compute_report(con, ds.table, ds.columns, "", [], "founder")
+    by_id = {i["id"]: i for i in report.get("insights", [])}
+    types = {c["name"]: c["type"] for c in ds.columns}
+    findings = []
+    for t in report.get("key_takeaways", [])[:3]:
+        full = by_id.get(f"top_insight_{t['rank']}") or by_id.get(t.get("source_insight")) or {}
+        metrics = full.get("supporting_metrics") or {}
+        shown = {k: metrics[k] for k in _SHARE_METRICS if k in metrics}
+        if metrics.get("top_movers"):
+            mover = metrics["top_movers"][0]
+            shown["top_movers"] = [{k: mover.get(k) for k in ("first_half", "second_half")}]
+        finding: dict[str, Any] = {"text": t["text"], "metrics": shown}
+        ids = [int(i) for i in full.get("evidence_rows") or []]
+        if show_rows and ids:
+            involved = full.get("evidence_columns") or []
+            cols = _share_columns(list(types), involved)
+            cur = _cursor()
+            cur.execute(
+                f"SELECT {', '.join(_qi(c) for c in cols)} FROM {_qi(ds.table)} "
+                f"WHERE rowid IN ({','.join('?' for _ in ids[:SHARE_ROWS])}) ORDER BY rowid",
+                ids[:SHARE_ROWS],
+            )
+            rows = [[_jsonable(v) for v in r] for r in cur.fetchall()]
+            finding["columns"] = [{"name": c, "type": types[c], "involved": c in involved} for c in cols]
+            finding["rows"] = [[v[:SHARE_CELL_CHARS] if isinstance(v, str) else v for v in r] for r in rows]
+        findings.append(finding)
+    return {
+        "dataset_name": ds.name,
+        "rows": ds.row_count,
+        "date_range": (report.get("summary") or {}).get("date_range"),
+        "findings": findings,
+    }
+
+
+def _share_status(share: Optional[dict]) -> dict[str, Any]:
+    if share is None:
+        return {"active": False}
+    return {"active": True, "url": f"/s/{share['token']}", "show_rows": share["show_rows"]}
+
+
+@app.get("/datasets/{dataset_id}/share")
+def get_share(dataset_id: str, user: str = Depends(require_user)) -> dict[str, Any]:
+    """Whether this dataset has a share link. Says no for other people's datasets."""
+    return _share_status(db.get_dataset_share(dataset_id, user))
+
+
+@app.post("/datasets/{dataset_id}/share")
+def share_dataset(dataset_id: str, req: ShareRequest,
+                  user: str = Depends(require_user)) -> dict[str, Any]:
+    """Turn the share link on, or change what an existing link shows."""
+    existing = db.get_dataset_share(dataset_id, user)
+    if existing and not req.show_rows:
+        # Hiding rows must work even after the file has left the server's memory.
+        payload = existing["payload"]
+        for f in payload["findings"]:
+            f.pop("rows", None)
+            f.pop("columns", None)
+    else:
+        payload = _share_payload(_get_dataset(dataset_id, user), req.show_rows)
+        if not payload["findings"]:
+            raise HTTPException(status_code=400, detail="There are no findings in this file to share yet.")
+    token = existing["token"] if existing else uuid.uuid4().hex
+    db.save_share(token, user, dataset_id, req.show_rows, payload)
+    return _share_status(db.get_dataset_share(dataset_id, user))
+
+
+@app.delete("/datasets/{dataset_id}/share")
+def unshare_dataset(dataset_id: str, user: str = Depends(require_user)) -> dict[str, Any]:
+    """Turn the link off and delete what it showed. The old link never works again."""
+    db.delete_share(dataset_id, user)
+    return {"active": False}
+
+
+@app.get("/shared/{token}")
+def view_shared(token: str, response: Response) -> dict[str, Any]:
+    """The public page's data. The one data endpoint with no sign-in: the random
+    128-bit token is the key. A link that is off looks the same as one that never was."""
+    share = db.get_share(token) if _TOKEN_RE.match(token) else None
+    if share is None:
+        raise HTTPException(status_code=404, detail="This link is off, or it was never made.")
+    response.headers["Cache-Control"] = "no-store"
+    return {**share["payload"], "shared_at": share["created_at"]}
 
 
 if __name__ == "__main__":

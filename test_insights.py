@@ -1026,3 +1026,73 @@ def test_app_address_is_allowed_by_cors():
     assert r.headers.get("access-control-allow-origin") == "https://rowmira.vercel.app"
     r = client.get("/", headers={"Origin": "https://not-ours.example"})
     assert "access-control-allow-origin" not in r.headers
+
+
+_SHARE_CSV = "date,shop,phone,amount\n" + "".join(
+    f"2025-01-{(i % 28) + 1:02d},{'Salt Lake' if i % 3 else 'Gariahat'},98300{i:05d},{50000 if i == 40 else 100 + i % 9}\n"
+    for i in range(120))
+
+
+def _anon(path):
+    return client.get(path, headers={"Authorization": ""})
+
+
+def test_share_link_is_off_until_the_owner_turns_it_on():
+    ds = _paste(_SHARE_CSV, "cafe")
+    assert client.get(f"/datasets/{ds}/share").json() == {"active": False}
+    on = client.post(f"/datasets/{ds}/share", json={}).json()
+    assert on["active"] and on["show_rows"] is False
+    r = _anon("/shared/" + on["url"].split("/")[-1])
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    body = r.json()
+    assert body["dataset_name"] == "cafe" and body["findings"]
+    # Findings only: no rows, and nothing that identifies the owner or the file.
+    assert all("rows" not in f for f in body["findings"])
+    assert "98300" not in r.text and TEST_USER not in r.text and ds not in r.text
+
+
+def test_share_link_shows_a_few_rows_only_when_asked_and_keeps_its_address():
+    ds = _paste(_SHARE_CSV)
+    first = client.post(f"/datasets/{ds}/share", json={"show_rows": False}).json()
+    second = client.post(f"/datasets/{ds}/share", json={"show_rows": True}).json()
+    assert second["url"] == first["url"] and second["show_rows"] is True
+    token = first["url"].split("/")[-1]
+    findings = _anon(f"/shared/{token}").json()["findings"]
+    with_rows = [f for f in findings if "rows" in f]
+    assert with_rows
+    for f in with_rows:
+        assert 1 <= len(f["rows"]) <= 5 and len(f["columns"]) <= 6
+        assert all(len(r) == len(f["columns"]) for r in f["rows"])
+    # Hiding them again works even once the file has left memory.
+    main._registry.clear()
+    client.post(f"/datasets/{ds}/share", json={"show_rows": False})
+    assert all("rows" not in f for f in _anon(f"/shared/{token}").json()["findings"])
+
+
+def test_turning_a_share_link_off_kills_it_for_good():
+    ds = _paste(_SHARE_CSV)
+    old = client.post(f"/datasets/{ds}/share", json={"show_rows": True}).json()["url"].split("/")[-1]
+    assert client.delete(f"/datasets/{ds}/share").json() == {"active": False}
+    assert _anon(f"/shared/{old}").status_code == 404
+    new = client.post(f"/datasets/{ds}/share", json={}).json()["url"].split("/")[-1]
+    assert new != old and _anon(f"/shared/{old}").status_code == 404
+    assert _anon("/shared/not-a-token").status_code == 404
+
+
+def test_only_the_owner_controls_a_share_link():
+    ds = _paste(_SHARE_CSV)
+    b = {"Authorization": f"Bearer {_token(sub='share-B')}"}
+    assert client.post(f"/datasets/{ds}/share", json={}, headers=b).status_code == 403
+    token = client.post(f"/datasets/{ds}/share", json={}).json()["url"].split("/")[-1]
+    assert client.get(f"/datasets/{ds}/share", headers=b).json() == {"active": False}
+    client.delete(f"/datasets/{ds}/share", headers=b)
+    assert _anon(f"/shared/{token}").status_code == 200
+    assert client.get(f"/datasets/{ds}/share", headers={"Authorization": ""}).status_code == 401
+
+
+def test_deleting_the_account_data_removes_share_links():
+    mine = {"Authorization": f"Bearer {_token(sub='share-del')}"}
+    ds = client.post("/datasets/text", json={"text": _SHARE_CSV, "name": "x"}, headers=mine).json()["dataset_id"]
+    token = client.post(f"/datasets/{ds}/share", json={}, headers=mine).json()["url"].split("/")[-1]
+    main.db.delete_user_data("share-del")
+    assert _anon(f"/shared/{token}").status_code == 404
