@@ -1090,13 +1090,22 @@ def dataset_export(
     )
 
 
-def _pick_interval(span_seconds: float, requested: Optional[str]) -> str:
-    """Choose a time-series interval that stays under MAX_CHART_BUCKETS."""
+def _has_times(cur, ds: Dataset, column: str) -> bool:  # noqa: ANN001
+    """Whether a date column records the time of day, not only the day."""
+    col = _qi(column)
+    return bool(cur.execute(
+        f"SELECT BOOL_OR(CAST({col} AS TIMESTAMP) <> DATE_TRUNC('day', CAST({col} AS TIMESTAMP))) "
+        f"FROM {_qi(ds.table)}").fetchone()[0])
+
+
+def _pick_interval(span_seconds: float, requested: Optional[str], has_times: bool = True) -> str:
+    """Choose a time-series interval that stays under MAX_CHART_BUCKETS. Dates with
+    no time of day are never charted by the hour."""
     def fits(iv: str) -> bool:
         return span_seconds / INTERVAL_SECONDS[iv] <= MAX_CHART_BUCKETS
     if requested and requested in INTERVAL_SECONDS and fits(requested):
         return requested
-    return next((iv for iv in INTERVAL_ORDER if fits(iv)), "year")
+    return next((iv for iv in INTERVAL_ORDER[0 if has_times else 1:] if fits(iv)), "year")
 
 
 @app.get("/datasets/{dataset_id}/chart")
@@ -1145,7 +1154,7 @@ def dataset_chart(
         if min_ts is None or max_ts is None:
             return {"chart_type": chart_type, "column": column, "interval": interval, "data": []}
         span = max((max_ts - min_ts).total_seconds(), 1.0)
-        chosen = _pick_interval(span, interval)
+        chosen = _pick_interval(span, interval, _has_times(cur, ds, column))
 
         agg_expr = "COUNT(*)" if agg == "count" else f"{agg.upper()}({_qi(y_column)})"
 
@@ -1305,7 +1314,7 @@ def dataset_compare(
         ).fetchone()
         if min_ts is not None and max_ts is not None:
             span = max((max_ts - min_ts).total_seconds(), 1.0)
-            chosen_interval = _pick_interval(span, interval)
+            chosen_interval = _pick_interval(span, interval, _has_times(cur, ds, date_column))
             sql = (
                 f"SELECT date_trunc('{chosen_interval}', {date_ident}) AS bucket, "
                 f"{metric_expr} AS value FROM {tbl}{where} GROUP BY bucket ORDER BY bucket"

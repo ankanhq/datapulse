@@ -1219,3 +1219,10 @@ def test_weekly_email_needs_a_linked_sheet():
     ds = _paste("date,amount\n2026-12-01,5\n2026-12-02,6\n")
     assert client.get(f"/datasets/{ds}/weekly").json()["reason"] == "not_linked"
     assert client.post(f"/datasets/{ds}/weekly", json={"metric": "amount"}).status_code == 400
+
+
+@pytest.mark.parametrize("when,expected", [("2026-11-{d:02d}", "day"), ("2026-11-{d:02d} 0{d}:30:00", "hour")])
+def test_days_are_not_charted_by_the_hour(when, expected):
+    ds = _paste("\n".join(["date,amount"] + [f"{when.format(d=d)},{d}" for d in range(1, 9)]))
+    r = client.get(f"/datasets/{ds}/chart", params={"chart_type": "time_series", "column": "date"}).json()
+    assert r["interval"] == expected
