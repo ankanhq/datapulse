@@ -1219,3 +1219,97 @@ def test_weekly_email_needs_a_linked_sheet():
     ds = _paste("date,amount\n2026-12-01,5\n2026-12-02,6\n")
     assert client.get(f"/datasets/{ds}/weekly").json()["reason"] == "not_linked"
     assert client.post(f"/datasets/{ds}/weekly", json={"metric": "amount"}).status_code == 400
+
+
+# --------------------------------------------------------------------------
+# Fix it: problems in the file, and the clean copy.
+# --------------------------------------------------------------------------
+
+def _orders():
+    rows = ["order_no,date,shop,phone,amount"]
+    shops = ["Park Street", "Salt Lake", "Gariahat"]
+    for i in range(60):
+        rows.append(f"{1000 + i},2026-11-{1 + i % 28:02d},{shops[i % 3]},0{9830012345 + i},{100 + i % 7 * 20}")
+    rows[2] = rows[2].replace("Salt Lake", "Saltlake")
+    rows[5] = rows[5].replace("Salt Lake", "salt  lake")
+    rows[10] = rows[10].replace("Park Street", "Park Stret")
+    rows[20] = rows[20].rsplit(",", 1)[0] + ","
+    rows[30] = rows[30].rsplit(",", 1)[0] + ",50000"
+    return "\n".join([*rows, rows[7]])
+
+
+def _problems(ds):
+    r = client.get(f"/datasets/{ds}/problems")
+    assert r.status_code == 200, r.text
+    return {p["id"].split(":")[0] + ":" + p.get("column", "") + (":guess" if p.get("sure") is False else ""): p
+            for p in r.json()["problems"]}
+
+
+def _clean(ds, **body):
+    return client.post(f"/datasets/{ds}/clean", json=body)
+
+
+def test_fix_it_finds_each_problem():
+    p = _problems(_paste(_orders()))
+    assert set(p) == {"repeats:", "names:shop", "names:shop:guess", "blank:amount", "odd:amount"}
+    assert p["repeats:"]["count"] == 1 and p["repeats:"]["sure"]  # order_no tells real orders apart
+    assert p["names:shop"]["to"] == "Salt Lake"
+    assert [o["value"] for o in p["names:shop"]["options"][1:]] == ["Saltlake", "salt  lake"] or \
+           {o["value"] for o in p["names:shop"]["options"][1:]} == {"Saltlake", "salt  lake"}
+    assert p["names:shop:guess"]["options"][1]["value"] == "Park Stret"
+    assert p["blank:amount"]["count"] == 1
+    assert [r["amount"] for r in p["odd:amount"]["rows"]] == [50000]
+
+
+def test_fix_it_applies_only_what_was_asked():
+    text = _orders()
+    ds = _paste(text)
+    # Nothing asked: the copy is the file, phone numbers keeping their zero.
+    assert _clean(ds).text.replace("\r\n", "\n").strip() == text
+    p = _problems(ds)
+    odd, blank = p["odd:amount"]["rows"][0], p["blank:amount"]["rows"][0]
+    r = _clean(ds, remove_repeats=True,
+               names=[{"column": "shop", "values": ["Saltlake", "salt  lake"], "to": "Salt Lake"}],
+               edits=[{"row": odd["__rowid"], "column": "amount", "old": 50000, "value": "₹1,500.50"},
+                      {"row": blank["__rowid"], "column": "amount", "old": None, "value": "120"}])
+    before, after = text.split("\n"), r.text.replace("\r\n", "\n").strip().split("\n")
+    assert len(after) == len(before) - 1
+    changed = {i for i, (a, b) in enumerate(zip(before, after)) if a != b}
+    assert changed == {2, 5, 20, 30}
+    assert after[30].endswith(",1500.50") and after[20].endswith(",120")
+    assert after[10] == before[10]                              # not asked, so not changed
+    assert _problems(ds)["odd:amount"]["rows"][0]["amount"] == 50000   # the file itself is as it was
+
+
+def test_fix_it_refuses_bad_values_and_changed_rows():
+    ds = _paste(_orders())
+    row = _problems(ds)["odd:amount"]["rows"][0]["__rowid"]
+    edit = {"row": row, "column": "amount", "old": 50000, "value": "lots"}
+    assert _clean(ds, edits=[edit]).status_code == 400
+    assert _clean(ds, edits=[{**edit, "old": 7, "value": "5"}]).status_code == 409
+    assert _clean(ds, edits=[{**edit, "column": 'x" FROM y --', "value": "5"}]).status_code == 409
+    other = {"Authorization": f"Bearer {_token(sub='fix-other')}"}
+    assert client.get(f"/datasets/{ds}/problems", headers=other).status_code == 403
+    assert client.post(f"/datasets/{ds}/clean", json={}, headers=other).status_code == 403
+
+
+def test_fix_it_says_when_equal_rows_may_be_real_sales():
+    rows = ["date,item,price"] + [f"2026-11-{1 + i % 5:02d},Chai,20" for i in range(30)]
+    p = _problems(_paste("\n".join(rows)))
+    assert p["repeats::guess"]["count"] == 25
+
+
+@pytest.mark.parametrize("a,b,same", [
+    ("Salt Lake", "SALT-LAKE", True), ("চা", "চি", False), ("1.5 kg", "15 kg", False),
+    ("Size 10", "size  10", True), ("Coca Cola", "Coca-Cola ", True), ("C++", "C", False),
+])
+def test_spelling_keys(a, b, same):
+    assert (main.cleaning._spelling_key(a) == main.cleaning._spelling_key(b)) is same
+
+
+@pytest.mark.parametrize("a,b,near", [
+    ("park stret", "park street", True), ("gariahta", "gariahat", True), ("cotton shirt", "cotton shirts", False),
+    ("cotton a", "cotton b", False), ("item 10", "item 11", False), ("north", "nroth", False),
+])
+def test_typos_are_long_words_one_letter_apart(a, b, near):
+    assert main.cleaning._typo_of(a, 1, b, 100) is near

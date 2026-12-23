@@ -10,7 +10,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # insights (Evidence Mode), auth (Supabase token verification) and db (persistent
 # metadata store) at startup, so ALL must be copied in or the container crashes on
 # boot with ModuleNotFoundError.
-COPY main.py insights.py weekly.py auth.py db.py generate_data.py ./
+COPY main.py insights.py weekly.py cleaning.py auth.py db.py generate_data.py ./
 
 # Build the "story" sample at image build time so the image is self-contained
 # and "Try with sample data" shows a clear, high-confidence Evidence Mode story
