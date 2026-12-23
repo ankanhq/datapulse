@@ -37,9 +37,10 @@ import duckdb
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import auth
+import cleaning
 import db
 import insights as insights_mod
 import weekly
@@ -324,6 +325,23 @@ def _get_dataset(dataset_id: str, user_id: str) -> Dataset:
         return _reload_dataset_locked(meta)
 
 
+def _zero_led_columns_locked(table: str, path: str) -> list[str]:
+    """Whole-number columns whose values are written with a leading zero, such as
+    phone numbers and codes. As numbers they would lose the zero (and be averaged),
+    so they are loaded as text. Best effort: a failed check changes nothing."""
+    whole = [r[1] for r in con.execute(f"PRAGMA table_info({_qi(table)})").fetchall() if "INT" in r[2].upper()]
+    if not whole:
+        return []
+    checks = ", ".join(f"COALESCE(BOOL_OR(REGEXP_MATCHES({_qi(c)}, '^\\s*0[0-9]')), false)" for c in whole)
+    try:
+        found = con.execute(
+            f"SELECT {checks} FROM read_csv_auto(?, header=true, ignore_errors=true, "
+            f"null_padding=true, all_varchar=true)", [path]).fetchone()
+    except duckdb.Error:
+        return []
+    return [c for c, yes in zip(whole, found) if yes]
+
+
 def _build_table_locked(table: str, path: str, row_cap: Optional[int]) -> tuple[list[dict], int]:
     """Load the CSV at ``path`` into ``table`` and validate the parsed shape.
 
@@ -350,6 +368,16 @@ def _build_table_locked(table: str, path: str, row_cap: Optional[int]) -> tuple[
             status_code=400,
             detail=f"Could not read this file as CSV. {str(exc).splitlines()[0]}",
         ) from exc
+
+    codes = _zero_led_columns_locked(table, path)
+    if codes:
+        types = ", ".join("'" + c.replace("'", "''") + "': 'VARCHAR'" for c in codes)
+        con.execute(
+            f"CREATE OR REPLACE TABLE {_qi(table)} AS "
+            f"SELECT * FROM read_csv_auto(?, header=true, ignore_errors=true, "
+            f"null_padding=true, sample_size=-1, types={{{types}}}){limit}",
+            [path],
+        )
 
     info = con.execute(f"PRAGMA table_info({_qi(table)})").fetchall()
     # PRAGMA table_info -> (cid, name, type, notnull, dflt_value, pk)
@@ -1088,6 +1116,51 @@ def dataset_export(
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="rowmira_export.csv"'},
     )
+
+
+# ---------------------------------------------------------------------------
+# Fix it — problems in the file, and a clean copy with the owner's fixes. The
+# loaded data and the original are never changed (see cleaning.py).
+# ---------------------------------------------------------------------------
+
+@app.get("/datasets/{dataset_id}/problems")
+def dataset_problems(dataset_id: str, user: str = Depends(require_user)) -> dict[str, Any]:
+    ds = _get_dataset(dataset_id, user)
+    return {"rows": ds.row_count, "problems": cleaning.find_problems(_cursor(), ds.table, ds.columns, ds.row_count)}
+
+
+class NameFix(BaseModel):
+    column: str
+    values: list[str] = Field(max_length=cleaning.MAX_SPELLINGS)
+    to: str = Field(max_length=500)
+
+
+class ValueFix(BaseModel):
+    row: int
+    column: str
+    old: Any = None  # what the owner saw, so a changed sheet can't be edited blindly
+    value: str = Field(max_length=500)
+
+
+class CleanRequest(BaseModel):
+    remove_repeats: bool = False
+    names: list[NameFix] = Field(default=[], max_length=100)
+    edits: list[ValueFix] = Field(default=[], max_length=500)
+
+
+@app.post("/datasets/{dataset_id}/clean")
+def clean_copy(dataset_id: str, req: CleanRequest, user: str = Depends(require_user)) -> StreamingResponse:
+    """Stream a copy of the file with the chosen fixes applied."""
+    ds = _get_dataset(dataset_id, user)
+    try:
+        sql, params = cleaning.clean_sql(
+            _cursor(), ds.table, ds.columns, req.remove_repeats,
+            [n.model_dump() for n in req.names], [e.model_dump() for e in req.edits])
+    except cleaning.SheetChanged as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except cleaning.BadFix as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return StreamingResponse(_stream_csv(sql, params), media_type="text/csv")
 
 
 def _has_times(cur, ds: Dataset, column: str) -> bool:  # noqa: ANN001
