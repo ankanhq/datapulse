@@ -1,4 +1,4 @@
-# Render Blueprint — auto-configures the DataPulse backend when you connect this
+# Render Blueprint — auto-configures the Rowmira backend when you connect this
 # repo to Render (New + Blueprint). Render reads this file instead of you setting
 # everything by hand in the dashboard.
 #

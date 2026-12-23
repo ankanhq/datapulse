@@ -1,6 +1,6 @@
-# Deploying DataPulse
+# Deploying Rowmira
 
-DataPulse runs as two pieces: the **backend** (FastAPI + DuckDB) on
+Rowmira runs as two pieces: the **backend** (FastAPI + DuckDB) on
 [Render](https://render.com) as a Docker service, and the **frontend** (React +
 Vite) on [Vercel](https://vercel.com). They're wired together by two environment
 variables:
@@ -41,7 +41,7 @@ command needed.
 | `DATAPULSE_CORS_ORIGINS` | `https://YOUR-APP.vercel.app`  | The frontend origin. Comma-separate multiple. Update after Part 2. |
 
 Verify: open `https://YOUR-API.onrender.com/` — you should see
-`{"message":"DataPulse API is running","active_datasets":0}`.
+`{"message":"Rowmira API is running","active_datasets":0}`.
 
 > Free Render services spin down when idle, so the first request after a while
 > takes ~30–60 s to cold-start.

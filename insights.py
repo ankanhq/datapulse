@@ -1,4 +1,4 @@
-"""Evidence Mode — evidence-backed insight computation for DataPulse.
+"""Evidence Mode — evidence-backed insight computation for Rowmira.
 
 Every insight this module emits is produced by real computation over the
 dataset (DuckDB SQL + a little numpy), never by an LLM. Each insight carries the

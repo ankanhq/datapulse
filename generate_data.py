@@ -1,4 +1,4 @@
-"""Generate synthetic data for DataPulse.
+"""Generate synthetic data for Rowmira.
 
 Writes a CSV named ``data_10m.csv`` with 10,000,000 rows by default. The
 generation is done in chunks so memory usage stays low (a few hundred MB of
@@ -171,7 +171,7 @@ def generate_story(path: str, days: int, seed: int) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate synthetic DataPulse data.")
+    parser = argparse.ArgumentParser(description="Generate synthetic Rowmira data.")
     parser.add_argument("--out", default="data_10m.csv", help="Output CSV path.")
     parser.add_argument("--rows", type=int, default=10_000_000, help="Number of rows.")
     parser.add_argument("--chunk-size", type=int, default=1_000_000,
