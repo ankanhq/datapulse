@@ -1,10 +1,16 @@
-# DataPulse — Backend
+<img src="logo.png" width="72" alt="Rowmira logo">
+
+# Rowmira — Backend
+
+**Why the new name?** This app was called DataPulse. Many other data companies already use that name,
+so it now has its own: *row* + *mira* (Spanish for "look"), or "look at the row". The repo, web
+address and `DATAPULSE_*` settings keep the old name for now.
 
 Explore any CSV or Excel file instantly. Upload or paste a spreadsheet and get
 auto-detected columns, summary stats, a sortable/filterable table, adaptive
 charts, and CSV export — no signup. **Live:** https://datapulse-frontend.vercel.app
 
-![DataPulse](screenshot.png)
+![Rowmira](screenshot.png)
 
 This repo is the API: **FastAPI + DuckDB**, packaged with Docker. The
 [frontend](https://github.com/ankanhq/datapulse-frontend) is a separate React app.

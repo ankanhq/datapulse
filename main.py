@@ -1,4 +1,4 @@
-"""DataPulse API — a free, self-serve CSV analytics engine.
+"""Rowmira API — a free, self-serve CSV analytics engine.
 
 FastAPI + DuckDB. Any visitor uploads a CSV; it is parsed into an isolated,
 per-dataset in-memory DuckDB table and explored through generic endpoints that
@@ -159,7 +159,7 @@ async def lifespan(app: FastAPI):
     global con
     con = duckdb.connect(database=":memory:")
     db.init_db()  # open the metadata store (Postgres in prod, SQLite locally)
-    print(f"[startup] DataPulse ready. Sample source: {SAMPLE_FILE_PATH!r}. "
+    print(f"[startup] Rowmira ready. Sample source: {SAMPLE_FILE_PATH!r}. "
           f"Limits: {MAX_UPLOAD_BYTES // (1024*1024)}MB/file, "
           f"{MAX_DATASETS} datasets, {DATASET_TTL_SECONDS}s TTL.")
     yield
@@ -168,7 +168,7 @@ async def lifespan(app: FastAPI):
         print("[shutdown] DuckDB connection closed.")
 
 
-app = FastAPI(title="DataPulse API", version="2.0.0", lifespan=lifespan)
+app = FastAPI(title="Rowmira API", version="2.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -466,7 +466,7 @@ def _order_clause(ds: Dataset, sort_by: Optional[str], sort_order: str) -> str:
 
 @app.get("/")
 def root() -> dict[str, Any]:
-    return {"message": "DataPulse API is running", "active_datasets": len(_registry)}
+    return {"message": "Rowmira API is running", "active_datasets": len(_registry)}
 
 
 @app.get("/health")
@@ -572,7 +572,7 @@ def _fetch_csv_url(url: str) -> str:
     url = url.strip()
     _validate_public_url(url)
     opener = urllib.request.build_opener(_ValidatingRedirectHandler)
-    req = urllib.request.Request(url, headers={"User-Agent": "DataPulse/1.0 (+csv-fetch)"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Rowmira/1.0 (+csv-fetch)"})
     try:
         resp = opener.open(req, timeout=URL_FETCH_TIMEOUT)
     except HTTPException:
@@ -1070,7 +1070,7 @@ def dataset_export(
     return StreamingResponse(
         _stream_csv(sql, params),
         media_type="text/csv",
-        headers={"Content-Disposition": 'attachment; filename="datapulse_export.csv"'},
+        headers={"Content-Disposition": 'attachment; filename="rowmira_export.csv"'},
     )
 
 
@@ -1366,7 +1366,7 @@ def dataset_insights(
                 "id": "insights_unavailable", "title": "Insights unavailable",
                 "category": "executive_summary",
                 "explanation": "The insight engine hit an unexpected error on this dataset. "
-                               "The rest of DataPulse (table, charts, export) still works.",
+                               "The rest of Rowmira (table, charts, export) still works.",
                 "why_it_matters": "No claim is shown because the computation did not complete.",
                 "confidence": 0.0, "trust_score": 0, "evidence_rows": [],
                 "evidence_columns": [c["name"] for c in ds.columns], "supporting_metrics": {},
@@ -1467,7 +1467,7 @@ if __name__ == "__main__":
 
     import uvicorn
 
-    parser = argparse.ArgumentParser(description="Run the DataPulse API.")
+    parser = argparse.ArgumentParser(description="Run the Rowmira API.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
