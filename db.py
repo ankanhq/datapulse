@@ -338,6 +338,28 @@ def delete_weekly_by_token(token: str) -> None:
     _exec("DELETE FROM weekly_emails WHERE token = ?", (token,))
 
 
+# --- the owner's admin page ------------------------------------------------
+
+def usage_by_user() -> dict[str, dict[str, Any]]:
+    """Counts per account: files opened, share links, Monday emails, last file.
+    Counts only. Never a file's name, link or rows."""
+    out: dict[str, dict[str, Any]] = {}
+    for key, table in (("files", "datasets"), ("shares", "shares"), ("emails", "weekly_emails")):
+        for user_id, n, last in _exec(
+                f"SELECT user_id, COUNT(*), MAX(created_at) FROM {table} GROUP BY user_id").fetchall():
+            row = out.setdefault(user_id, {"files": 0, "shares": 0, "emails": 0, "last_file": None})
+            row[key] = int(n)
+            if key == "files":
+                row["last_file"] = last
+    return out
+
+
+def stop_sending(user_id: str) -> None:
+    """Turn off someone's share links and Monday emails for good."""
+    _exec("DELETE FROM shares WHERE user_id = ?", (user_id,))
+    _exec("DELETE FROM weekly_emails WHERE user_id = ?", (user_id,))
+
+
 # --- account deletion (GDPR) -----------------------------------------------
 
 def delete_user_data(user_id: str) -> list[str]:

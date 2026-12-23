@@ -1320,3 +1320,76 @@ def test_days_are_not_charted_by_the_hour(when, expected):
     ds = _paste("\n".join(["date,amount"] + [f"{when.format(d=d)},{d}" for d in range(1, 9)]))
     r = client.get(f"/datasets/{ds}/chart", params={"chart_type": "time_series", "column": "date"}).json()
     assert r["interval"] == expected
+
+
+# --------------------------------------------------------------------------
+# The owner's admin page.
+# --------------------------------------------------------------------------
+
+OWNER_ID, PERSON_ID = "00000000-0000-4000-8000-00000000000a", "00000000-0000-4000-8000-00000000000b"
+
+
+@pytest.fixture
+def owner(monkeypatch):
+    """An owner on the list, and a stand-in for Supabase's admin API."""
+    accounts = {
+        OWNER_ID: {"id": OWNER_ID, "email": "owner@x.com", "email_confirmed_at": "2026-01-01T00:00:00Z",
+                   "created_at": "2026-01-01T00:00:00Z", "app_metadata": {"providers": ["google"]}},
+        PERSON_ID: {"id": PERSON_ID, "email": "p@x.com", "email_confirmed_at": "2026-02-01T00:00:00Z",
+                    "created_at": "2026-02-01T00:00:00Z"},
+    }
+
+    def fake(method, path, body=None):
+        if path.startswith("users?"):
+            return {"users": list(accounts.values())}, {}
+        account = accounts[path.split("/")[1]]
+        if method == "PUT":
+            account["banned_until"] = None if body["ban_duration"] == "none" else "2126-01-01T00:00:00Z"
+        return account, {}
+
+    monkeypatch.setattr(main.auth, "_admin", fake)
+    monkeypatch.setattr(main, "ADMIN_EMAILS", {"owner@x.com"})
+    head = lambda sub, email: {"Authorization": f"Bearer {_token(sub=sub, email=email)}"}  # noqa: E731
+    return {"accounts": accounts, "owner": head(OWNER_ID, "owner@x.com"), "person": head(PERSON_ID, "p@x.com"),
+            "faker": head(PERSON_ID, "owner@x.com")}
+
+
+def test_only_the_owner_can_open_admin(owner, monkeypatch):
+    assert client.get("/admin/me", headers=owner["owner"]).json() == {"admin": True}
+    # Someone else, and someone whose token claims the owner's address.
+    for who in ("person", "faker"):
+        assert client.get("/admin/me", headers=owner[who]).json() == {"admin": False}
+        assert client.get("/admin/users", headers=owner[who]).status_code == 404
+        assert client.post(f"/admin/users/{OWNER_ID}/block", json={"blocked": True}, headers=owner[who]).status_code == 404
+    assert TestClient(main.app).get("/admin/users").status_code == 401
+    owner["accounts"][OWNER_ID]["email_confirmed_at"] = None
+    assert client.get("/admin/users", headers=owner["owner"]).status_code == 404
+    owner["accounts"][OWNER_ID]["email_confirmed_at"] = "2026-01-01T00:00:00Z"
+    monkeypatch.setattr(main, "ADMIN_EMAILS", set())
+    assert client.get("/admin/users", headers=owner["owner"]).status_code == 404
+
+
+def test_admin_sees_counts_but_no_file_names_and_can_block(owner):
+    ds = client.post("/datasets/text", json={"text": "date,v\n2026-01-01,1\n2026-01-02,2\n", "name": "secret-plan"},
+                     headers=owner["person"]).json()["dataset_id"]
+    main.db.save_share("f" * 32, PERSON_ID, ds, False, {})
+    r = client.get("/admin/users", headers=owner["owner"])
+    assert "secret-plan" not in r.text and r.headers["cache-control"] == "no-store"
+    person = next(u for u in r.json()["users"] if u["id"] == PERSON_ID)
+    assert (person["files"], person["shares"], person["blocked"]) == (1, 1, False)
+
+    block = lambda uid, on: client.post(f"/admin/users/{uid}/block", json={"blocked": on}, headers=owner["owner"])  # noqa: E731
+    assert block(OWNER_ID, True).status_code == 400
+    assert block("../../x", True).status_code in (400, 404)
+    assert block(PERSON_ID, True).json() == {"blocked": True}
+    after = {u["id"]: u for u in client.get("/admin/users", headers=owner["owner"]).json()["users"]}
+    assert after[PERSON_ID]["blocked"] and after[PERSON_ID]["shares"] == 0
+    assert block(PERSON_ID, False).json() == {"blocked": False}
+    client.delete("/account", headers=owner["person"])
+
+
+def test_admin_says_so_when_the_key_is_missing(monkeypatch):
+    monkeypatch.setattr(main, "ADMIN_EMAILS", {"a@example.com"})
+    monkeypatch.setattr(main.auth, "SUPABASE_SERVICE_ROLE_KEY", "")
+    assert client.get("/admin/me").json() == {"admin": False}
+    assert client.get("/admin/users").status_code == 503
