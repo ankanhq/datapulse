@@ -119,6 +119,23 @@ def _create_tables() -> None:
         )"""
     )
     _exec("CREATE INDEX IF NOT EXISTS idx_reports_user ON reports (user_id)")
+    # Public share links: at most one per dataset. Turning a link off deletes its
+    # row, so nothing shared outlives the owner's decision.
+    _exec(
+        """CREATE TABLE IF NOT EXISTS shares (
+            token TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            dataset_id TEXT NOT NULL UNIQUE,
+            show_rows INTEGER NOT NULL DEFAULT 0,
+            payload_json TEXT NOT NULL,
+            created_at DOUBLE PRECISION
+        )"""
+    )
+    _exec("CREATE INDEX IF NOT EXISTS idx_shares_user ON shares (user_id)")
+    if _backend == "postgres":
+        # Supabase can expose tables over its own API. Only this server, which
+        # owns the table, may read it.
+        _exec("ALTER TABLE shares ENABLE ROW LEVEL SECURITY")
 
 
 # --- datasets --------------------------------------------------------------
@@ -219,10 +236,48 @@ def get_report(token: str) -> Optional[dict]:
     return {"token": row[0], "user_id": row[1], "payload": json.loads(row[2])}
 
 
+# --- share links -----------------------------------------------------------
+
+def save_share(token: str, user_id: str, dataset_id: str, show_rows: bool, payload: dict) -> None:
+    """Create the dataset's share, or replace what an existing one shows. An
+    existing share keeps its token, so a link already sent keeps working."""
+    _exec(
+        "INSERT INTO shares (token, user_id, dataset_id, show_rows, payload_json, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (dataset_id) DO UPDATE SET "
+        "show_rows = excluded.show_rows, payload_json = excluded.payload_json, "
+        "created_at = excluded.created_at",
+        (token, user_id, dataset_id, int(show_rows), json.dumps(payload), time.time()),
+    )
+
+
+def _row_to_share(row) -> Optional[dict]:  # noqa: ANN001
+    if not row:
+        return None
+    return {"token": row[0], "user_id": row[1], "dataset_id": row[2],
+            "show_rows": bool(row[3]), "payload": json.loads(row[4]), "created_at": row[5]}
+
+
+_SHARE_COLS = "token, user_id, dataset_id, show_rows, payload_json, created_at"
+
+
+def get_share(token: str) -> Optional[dict]:
+    return _row_to_share(_exec(f"SELECT {_SHARE_COLS} FROM shares WHERE token = ?", (token,)).fetchone())
+
+
+def get_dataset_share(dataset_id: str, user_id: str) -> Optional[dict]:
+    return _row_to_share(_exec(
+        f"SELECT {_SHARE_COLS} FROM shares WHERE dataset_id = ? AND user_id = ?", (dataset_id, user_id)
+    ).fetchone())
+
+
+def delete_share(dataset_id: str, user_id: str) -> None:
+    _exec("DELETE FROM shares WHERE dataset_id = ? AND user_id = ?", (dataset_id, user_id))
+
+
 # --- account deletion (GDPR) -----------------------------------------------
 
 def delete_user_data(user_id: str) -> list[str]:
-    """Delete every dataset and report owned by ``user_id``.
+    """Delete every dataset, report and share link owned by ``user_id``.
 
     Returns the ids of the deleted datasets so the caller can also drop any live
     in-memory tables. Scoped strictly to the given user — nothing else is touched.
@@ -232,4 +287,5 @@ def delete_user_data(user_id: str) -> list[str]:
         dataset_ids = [r[0] for r in cur.fetchall()]
         _exec("DELETE FROM datasets WHERE user_id = ?", (user_id,))
         _exec("DELETE FROM reports WHERE user_id = ?", (user_id,))
+        _exec("DELETE FROM shares WHERE user_id = ?", (user_id,))
     return dataset_ids
