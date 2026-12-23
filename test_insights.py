@@ -989,3 +989,33 @@ def test_histogram_respects_filters():
     })
     assert r.status_code == 200, r.text
     assert sum(b["count"] for b in r.json()["data"]) == 3
+
+
+def test_health_reports_database_state(monkeypatch):
+    import db
+
+    assert client.get("/health").json() == {"status": "ok"}
+
+    def down():
+        raise RuntimeError("no database")
+
+    monkeypatch.setattr(db, "ping", down)
+    assert client.get("/health").status_code == 503
+
+
+def test_dead_postgres_connection_is_replaced(monkeypatch):
+    import db
+
+    class Conn:
+        def __init__(self, closed):
+            self.closed = closed
+
+        def execute(self, sql, params=()):
+            if self.closed:
+                raise RuntimeError("connection is closed")
+            return "ok"
+
+    monkeypatch.setattr(db, "_backend", "postgres")
+    monkeypatch.setattr(db, "_conn", Conn(closed=True))
+    monkeypatch.setattr(db, "_connect_postgres", lambda: Conn(closed=False))
+    assert db._exec("SELECT 1") == "ok"

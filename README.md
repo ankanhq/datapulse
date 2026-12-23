@@ -144,7 +144,8 @@ endpoints (`/datasets`, `/datasets/text`, `/datasets/url`, `/datasets/sample`).
 
 | Method | Path                          | Purpose                                                        |
 |--------|-------------------------------|----------------------------------------------------------------|
-| GET    | `/`                           | Health check (`active_datasets` count).                        |
+| GET    | `/`                           | API is up (`active_datasets` count).                           |
+| GET    | `/health`                     | API and database are up; 503 if the database isn't.            |
 | POST   | `/datasets`                   | Upload a CSV/TSV or Excel (`.xlsx`/`.xls`) file (multipart).    |
 | POST   | `/datasets/text`              | Analyze pasted CSV / tab-separated text (`{ text, name }`).     |
 | POST   | `/datasets/url`               | Load a public CSV URL (`{ url, name }`) — e.g. a Google Sheet published to the web as CSV. |
@@ -229,14 +230,15 @@ to Vercel.
 
 ### Keep-alive
 
-Render's free tier sleeps the service after ~15 minutes of inactivity, so the
-next visitor waits ~30s for a cold start. A scheduled GitHub Actions workflow
-([.github/workflows/keepalive.yml](.github/workflows/keepalive.yml)) pings `GET /`
-every 10 minutes to keep the server warm during the day. It's best-effort (GitHub
-may delay scheduled runs) and doesn't guarantee 24/7 uptime. Point it at your own
-deployment by setting a `KEEPALIVE_URL` repository variable; otherwise it targets
-the default backend URL.
+Render's free tier sleeps after about 15 minutes without traffic, and Supabase pauses
+free projects after about a week without activity. If Supabase is paused, sign-in fails
+and this API can't start. A scheduled workflow
+([keepalive.yml](.github/workflows/keepalive.yml)) calls `GET /health`, which wakes the
+server and queries the database.
 
+GitHub runs it on a best-effort basis and **turns it off after 60 days without a commit**.
+For something steadier, point a free uptime monitor at `/health`. Set a `KEEPALIVE_URL`
+repository variable (ending in `/health`) to use your own deployment.
 
 ## License
 
