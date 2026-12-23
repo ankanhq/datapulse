@@ -3,12 +3,12 @@
 # Rowmira — Backend
 
 **Why the new name?** This app was called DataPulse. Many other data companies already use that name,
-so it now has its own: *row* + *mira* (Spanish for "look"), or "look at the row". The repo, web
-address and `DATAPULSE_*` settings keep the old name for now.
+so it now has its own: *row* + *mira* (Spanish for "look"), or "look at the row". The repos
+and `DATAPULSE_*` settings keep the old name for now.
 
 Explore any CSV or Excel file instantly. Upload or paste a spreadsheet and get
 auto-detected columns, summary stats, a sortable/filterable table, adaptive
-charts, and CSV export — no signup. **Live:** https://datapulse-frontend.vercel.app
+charts, and CSV export — no signup. **Live:** https://rowmira.vercel.app
 
 ![Rowmira](screenshot.png)
 

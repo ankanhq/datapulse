@@ -1019,3 +1019,10 @@ def test_dead_postgres_connection_is_replaced(monkeypatch):
     monkeypatch.setattr(db, "_conn", Conn(closed=True))
     monkeypatch.setattr(db, "_connect_postgres", lambda: Conn(closed=False))
     assert db._exec("SELECT 1") == "ok"
+
+
+def test_app_address_is_allowed_by_cors():
+    r = client.get("/", headers={"Origin": "https://rowmira.vercel.app"})
+    assert r.headers.get("access-control-allow-origin") == "https://rowmira.vercel.app"
+    r = client.get("/", headers={"Origin": "https://not-ours.example"})
+    assert "access-control-allow-origin" not in r.headers
