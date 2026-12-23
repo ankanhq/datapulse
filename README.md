@@ -237,3 +237,7 @@ may delay scheduled runs) and doesn't guarantee 24/7 uptime. Point it at your ow
 deployment by setting a `KEEPALIVE_URL` repository variable; otherwise it targets
 the default backend URL.
 
+
+## License
+
+[MIT](LICENSE)
