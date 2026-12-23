@@ -216,7 +216,7 @@ def words(d: dict[str, Any]) -> tuple[str, list[str]]:
 # --- email -----------------------------------------------------------------
 
 _FONT = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;"
-_INK, _SOFT, _WAS, _NOW = "#10242a", "#51676d", "#b9ced1", "#0a756c"
+_INK, _SOFT, _WAS, _NOW = "#0d1418", "#52636b", "#c3ccd0", "#0d1418"
 
 
 def _chart(days: list[dict]) -> str:
@@ -244,8 +244,8 @@ def _table(days: list[dict]) -> str:
         return (f'<span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:{color}">'
                 f'</span>&nbsp;{text}')
 
-    th = f"{_FONT}font-size:13px;font-weight:600;color:{_SOFT};padding:8px 0;border-bottom:1px solid #d9e3e5;"
-    td = f"{_FONT}font-size:15px;color:{_INK};padding:8px 0;border-bottom:1px solid #edf2f3;"
+    th = f"{_FONT}font-size:13px;font-weight:600;color:{_SOFT};padding:8px 0;border-bottom:1px solid #d8dee1;"
+    td = f"{_FONT}font-size:15px;color:{_INK};padding:8px 0;border-bottom:1px solid #eef1f2;"
 
     def cell(v: float, rows: int) -> str:
         return _num(v) if rows else "No rows"
@@ -265,14 +265,14 @@ def _page(head: str, lines: list[str], extra: str, name: str, sub: str, app: str
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{escape(head)}</title></head>
-<body style="margin:0;padding:0;background:#eef3f4">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef3f4"><tr><td align="center" style="padding:24px 12px">
+<body style="margin:0;padding:0;background:#f4f6f6">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f6"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px"><tr><td style="padding:28px 24px">
 <img src="{escape(app)}/email-logo.png" width="40" height="40" alt="Rowmira" style="display:block;border:0;border-radius:10px">
 <p style="{small}margin:18px 0 0">{escape(name)}{escape(sub)}</p>
 <h1 style="{_FONT}font-size:26px;line-height:1.25;color:{_INK};margin:4px 0 0">{escape(head)}</h1>
 {paras}{extra}
-<p style="margin:28px 0 0"><a href="{escape(app)}" style="{_FONT}display:inline-block;background:#0a756c;color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;padding:12px 22px;border-radius:99px">Open Rowmira</a></p>
+<p style="margin:28px 0 0"><a href="{escape(app)}" style="{_FONT}display:inline-block;background:#0d1418;color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;padding:12px 20px;border-radius:10px">Open Rowmira</a></p>
 </td></tr></table>
 <p style="{small}max-width:512px;margin:18px auto 0;text-align:center">You turned on this Monday email in Rowmira. <a href="{escape(stop)}" style="color:{_SOFT}">Unsubscribe</a></p>
 </td></tr></table></body></html>"""
