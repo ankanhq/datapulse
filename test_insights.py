@@ -1313,3 +1313,10 @@ def test_spelling_keys(a, b, same):
 ])
 def test_typos_are_long_words_one_letter_apart(a, b, near):
     assert main.cleaning._typo_of(a, 1, b, 100) is near
+
+
+@pytest.mark.parametrize("when,expected", [("2026-11-{d:02d}", "day"), ("2026-11-{d:02d} 0{d}:30:00", "hour")])
+def test_days_are_not_charted_by_the_hour(when, expected):
+    ds = _paste("\n".join(["date,amount"] + [f"{when.format(d=d)},{d}" for d in range(1, 9)]))
+    r = client.get(f"/datasets/{ds}/chart", params={"chart_type": "time_series", "column": "date"}).json()
+    assert r["interval"] == expected
