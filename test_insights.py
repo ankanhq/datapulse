@@ -1019,3 +1019,22 @@ def test_dead_postgres_connection_is_replaced(monkeypatch):
     monkeypatch.setattr(db, "_conn", Conn(closed=True))
     monkeypatch.setattr(db, "_connect_postgres", lambda: Conn(closed=False))
     assert db._exec("SELECT 1") == "ok"
+
+
+def _orders_csv(with_item=True):
+    rows = ["order_id,date,item" if with_item else "order_id,date"]
+    for i in range(240):
+        item = "Tea" if i < 120 or i % 4 else "Coffee"
+        row = f"ORD-{i},2026-{1 + i // 40:02d}-{1 + i % 28:02d}"
+        rows.append(f"{row},{item}" if with_item else row)
+    return "\n".join(rows)
+
+
+def test_biggest_mover_skips_unique_id_columns():
+    for with_item in (True, False):
+        ds = _paste(_orders_csv(with_item), name="orders")
+        body = client.get(f"/datasets/{ds}/insights").json()
+        changed = [i for i in body["insights"] if i["id"] == "what_changed"]
+        assert changed and "ORD-" not in changed[0]["title"]
+        if with_item:
+            assert changed[0]["supporting_metrics"]["dimension"] == "item"

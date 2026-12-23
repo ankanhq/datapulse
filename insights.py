@@ -1337,6 +1337,22 @@ def _anomaly_insights(cur, table, numeric, where, params, total, missing_frac, m
 # What changed most — first-half vs second-half by category.
 # ---------------------------------------------------------------------------
 
+def _grouping_column(cur, table, texts, where, params):
+    """The first text column whose values repeat enough to be groups, or None.
+
+    Order numbers, emails and free-text notes are (nearly) unique per row, so
+    "the biggest mover" among them is meaningless: each one goes from 0 to 1.
+    """
+    for name in texts:
+        ident = _qi(name)
+        distinct, filled = cur.execute(
+            f"SELECT COUNT(DISTINCT {ident}), COUNT({ident}) FROM {_qi(table)}{where}", params
+        ).fetchone()
+        if distinct and distinct * 2 <= filled:
+            return name
+    return None
+
+
 def _what_changed_insights(cur, table, dates, texts, numeric, where, params, missing_frac, mode) -> list[dict]:
     if not dates:
         return [_insight(
@@ -1374,7 +1390,7 @@ def _what_changed_insights(cur, table, dates, texts, numeric, where, params, mis
     mid_e = (float(min_e) + float(max_e)) / 2.0
     midpoint = datetime.fromtimestamp(mid_e, tz=timezone.utc).replace(tzinfo=None).isoformat()
     before, after = f"{eexpr} < ?", f"{eexpr} >= ?"
-    dim = texts[0] if texts else None
+    dim = _grouping_column(cur, table, texts, where, params)
 
     if dim:
         gid = _qi(dim)
