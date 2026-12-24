@@ -39,8 +39,8 @@ file has:
 Nothing is written to disk: an upload is streamed to a temp file, loaded into
 DuckDB, and the temp file is deleted immediately. Each dataset is keyed by an
 opaque id so one visitor never sees another's data, and datasets are evicted once
-the process holds too many or they go stale — which keeps memory bounded on a
-free-tier host. Uploads are capped at **25 MB**.
+their rows fill the memory set aside for them or they go stale — which keeps memory
+bounded on a free-tier host. Uploads are capped at **25 MB**.
 
 ### Evidence Mode
 Turns your spreadsheet into a set of plain-English insights — with the proof
@@ -116,7 +116,7 @@ All configuration is via environment variables:
 | `DATAPULSE_CORS_ORIGINS`  | `http://localhost:5173,http://localhost:3000`   | Comma-separated allowed frontend origins.            |
 | `DATAPULSE_DATA_FILE`     | `./data_10m.csv`                                | Source file for the sample-data endpoint.            |
 | `DATAPULSE_MAX_UPLOAD_MB` | `25`                                            | Per-upload size limit (MB).                          |
-| `DATAPULSE_MAX_DATASETS`  | `8`                                             | Max datasets held in memory (LRU-evicted).           |
+| `DATAPULSE_MAX_OPEN_MB`   | `120`                                           | Memory for the rows of open files, in MB.            |
 | `DATAPULSE_DATASET_TTL`   | `1800`                                          | Seconds before an idle dataset is evicted.           |
 | `DATAPULSE_SAMPLE_ROWS`   | `50000`                                         | Row cap when loading the sample.                     |
 | `PORT`                    | `8000`                                          | Bind port (Render injects this).                     |

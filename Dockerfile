@@ -22,6 +22,9 @@ RUN python generate_data.py --profile story --out data_sample.csv
 # DATAPULSE_CORS_ORIGINS at deploy time to your frontend's URL.
 ENV DATAPULSE_DATA_FILE=./data_sample.csv
 
+# Fewer separate pools of freed memory: it matters on 512 MB.
+ENV MALLOC_ARENA_MAX=2
+
 # Render (and most PaaS) inject $PORT; default to 8000 for local `docker run`.
 ENV PORT=8000
 EXPOSE 8000
