@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import csv
 import hmac
+import base64
 import http.client
 import io
 import ipaddress
@@ -1153,6 +1154,48 @@ def list_datasets(user: str = Depends(require_user)) -> dict[str, Any]:
         for d in db.list_datasets(user)
     ]
     return {"datasets": items}
+
+
+class PictureRequest(BaseModel):
+    picture: str
+
+
+MAX_PICTURE_CHARS = 60_000
+_PHOTO = re.compile(r"data:image/(jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})")
+
+
+def _checked_picture(value: str) -> str:
+    """A character's name, or a small JPEG or WebP. Nothing else is stored: an SVG,
+    for one, can carry a script."""
+    if re.fullmatch(r"[a-z]{2,20}", value):
+        return value
+    photo = _PHOTO.fullmatch(value) if len(value) <= MAX_PICTURE_CHARS else None
+    if photo:
+        try:
+            raw = base64.b64decode(photo[2], validate=True)
+        except ValueError:
+            raw = b""
+        if raw.startswith(b"\xff\xd8\xff") if photo[1] == "jpeg" else (raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"):
+            return value
+    raise HTTPException(status_code=400, detail="That picture can't be used. Try another one.")
+
+
+@app.get("/account/picture")
+def get_picture(user: str = Depends(require_user)) -> dict[str, Any]:
+    return {"picture": db.get_picture(user)}
+
+
+@app.put("/account/picture")
+def set_picture(req: PictureRequest, user: str = Depends(require_user)) -> dict[str, Any]:
+    picture = _checked_picture(req.picture)
+    db.save_picture(user, picture)
+    return {"picture": picture}
+
+
+@app.delete("/account/picture")
+def remove_picture(user: str = Depends(require_user)) -> dict[str, Any]:
+    db.delete_picture(user)
+    return {"picture": None}
 
 
 @app.delete("/account")
