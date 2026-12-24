@@ -880,7 +880,7 @@ def _concentration_insights(cur, table, texts, where, params, total, missing_fra
         ident = _qi(name)
         row = cur.execute(
             f"SELECT CAST({ident} AS VARCHAR) AS label, COUNT(*) c FROM {_qi(table)}{where} "
-            f"GROUP BY label ORDER BY c DESC LIMIT 1", params
+            f"GROUP BY 1 ORDER BY 2 DESC LIMIT 1", params
         ).fetchone()
         if not row or row[0] is None:
             continue
@@ -920,7 +920,7 @@ def _concentration_insights(cur, table, texts, where, params, total, missing_fra
         runner_clause, runner_metrics = ".", {}
         top3 = cur.execute(
             f"SELECT CAST({_qi(name)} AS VARCHAR) AS lab, COUNT(*) c FROM {_qi(table)}{where} "
-            f"GROUP BY lab ORDER BY c DESC LIMIT 3", params
+            f"GROUP BY 1 ORDER BY 2 DESC LIMIT 3", params
         ).fetchall()
         runner = next(((lb, int(c)) for lb, c in top3 if lb is not None and lb != label), None)
         if runner and total:
@@ -974,7 +974,7 @@ def _trend_insights(cur, table, dates, numeric, where, params, total, missing_fr
     w = _augment(where, f"{ident} IS NOT NULL")
     rows = cur.execute(
         f"SELECT date_trunc('day', {ident}) b, COUNT(*) c FROM {_qi(table)}{w} "
-        f"GROUP BY b ORDER BY b", params
+        f"GROUP BY 1 ORDER BY 1", params
     ).fetchall()
     if len(rows) < 3:
         return [_insight(
@@ -1066,7 +1066,7 @@ def _time_pattern_insights(cur, table, dates, texts, where, params, total, missi
 
     wd = cur.execute(
         f"SELECT dayname(CAST({dident} AS TIMESTAMP)) AS d, COUNT(*) c "
-        f"FROM {_qi(table)}{w} GROUP BY d ORDER BY c DESC", params
+        f"FROM {_qi(table)}{w} GROUP BY 1 ORDER BY 2 DESC", params
     ).fetchall()
     n_dated = sum(int(r[1]) for r in wd)
     if not wd or n_dated < SMALL_SAMPLE or wd[0][0] is None:
@@ -1085,7 +1085,7 @@ def _time_pattern_insights(cur, table, dates, texts, where, params, total, missi
     if distinct_months >= 2:
         mrow = cur.execute(
             f"SELECT monthname(CAST({dident} AS TIMESTAMP)) AS m, COUNT(*) c "
-            f"FROM {_qi(table)}{w} GROUP BY m ORDER BY c DESC LIMIT 1", params
+            f"FROM {_qi(table)}{w} GROUP BY 1 ORDER BY 2 DESC LIMIT 1", params
         ).fetchone()
         if mrow and mrow[0]:
             peak_month = mrow[0]
@@ -1099,14 +1099,14 @@ def _time_pattern_insights(cur, table, dates, texts, where, params, total, missi
         tid = _qi(tcol)
         lead = cur.execute(
             f"SELECT CAST({tid} AS VARCHAR) AS lab, COUNT(*) c FROM {_qi(table)}{w} "
-            f"GROUP BY lab ORDER BY c DESC LIMIT 1", params
+            f"GROUP BY 1 ORDER BY 2 DESC LIMIT 1", params
         ).fetchone()
         if lead and lead[0] is not None:
             lab = lead[0]
             wc = _augment(w, f"CAST({tid} AS VARCHAR) = ?")
             lwd = cur.execute(
                 f"SELECT dayname(CAST({dident} AS TIMESTAMP)) AS d, COUNT(*) c "
-                f"FROM {_qi(table)}{wc} GROUP BY d ORDER BY c DESC", [*params, lab]
+                f"FROM {_qi(table)}{wc} GROUP BY 1 ORDER BY 2 DESC", [*params, lab]
             ).fetchall()
             n_lab = sum(int(r[1]) for r in lwd)
             if lwd and n_lab >= SMALL_SAMPLE and lwd[0][0] is not None:

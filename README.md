@@ -250,3 +250,9 @@ repository variable (ending in `/health`) to use your own deployment.
 ## License
 
 [MIT](LICENSE)
+
+### Files the way people keep them
+
+`tidy.py` runs around every load. It skips a title above the headings, leaves out "Total" rows at the
+end (both are reported in `notes`), reads amounts like ₹1,25,000 as numbers, reads dates day first
+with the right century, and opens older Windows and UTF-16 files. When unsure it changes nothing.
