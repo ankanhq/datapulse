@@ -1425,3 +1425,12 @@ def test_private_google_sheet_says_how_to_share(monkeypatch):
     monkeypatch.setattr(main.urllib.request, "build_opener", lambda *a: Opener())
     r = client.post("/datasets/url", json={"url": "https://docs.google.com/spreadsheets/d/AB/edit"})
     assert r.status_code == 400 and "Anyone with the link" in r.json()["detail"]
+
+
+def test_near_tie_is_not_dominant_and_single_outlier_says_most():
+    rows = ["city,amount"] + [f"{['Kolkata', 'Delhi'][i % 2]},{9000 if i == 20 else 100 + i % 7 * 10}"
+                              for i in range(60)]
+    ds = _paste("\n".join(rows))
+    found = {i["id"]: i for i in client.get(f"/datasets/{ds}/insights").json()["insights"]}
+    assert "concentration_city" not in found, "30 against 30 is a tie"
+    assert "while most sit between" in found["anomaly_amount"]["explanation"]
