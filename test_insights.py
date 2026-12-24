@@ -28,6 +28,7 @@ os.environ["DATAPULSE_LOADS_PER_MINUTE"] = os.environ["DATAPULSE_CALLS_PER_MINUT
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{tempfile.mkdtemp()}/datapulse_test.db")
 
 import jwt
+import openpyxl
 import pytest
 from fastapi.testclient import TestClient
 
@@ -755,6 +756,7 @@ def test_chart_time_series_without_split_is_unchanged(tmp_path):
 
 
 import contextlib
+import csv
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -1677,3 +1679,28 @@ def test_others_keep_working_while_a_file_loads(monkeypatch):
     finally:
         finish.set()
         loading.join(20)
+
+
+def test_excel_is_read_row_by_row_with_the_same_result():
+    book = openpyxl.Workbook()
+    sheet = book.active
+    for row in (["item", "item", None, "when", "code"],
+                ["a", 5.0, None, datetime(2025, 1, 2), "0987"],
+                [],
+                ["#N/A", 5.25, "x", datetime(2025, 1, 2, 3, 4), "l1\nl2"]):
+        sheet.append(row)
+    for n in range(60):
+        sheet.append(["b", n])
+    sheet.append(["c", 1, 2, None, 5, "wider"])
+    sheet.append([None, None])
+    with tempfile.TemporaryDirectory() as folder:
+        book.save(f"{folder}/x.xlsx")
+        out = main._excel_to_csv(f"{folder}/x.xlsx")
+        with open(out, newline="") as f:
+            rows = list(csv.reader(f))
+        os.unlink(out)
+    assert rows[0] == ["item", "item.1", "Unnamed: 2", "when", "code", "Unnamed: 5"]
+    assert rows[1] == ["a", "5", "", "2025-01-02", "0987", ""]
+    assert rows[2] == [""] * 6
+    assert rows[3] == ["", "5.25", "x", "2025-01-02 03:04:00", "l1\nl2", ""]
+    assert rows[-1] == ["c", "1", "2", "", "5", "wider"] and len(rows) == 65

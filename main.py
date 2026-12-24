@@ -20,9 +20,11 @@ import ctypes
 import http.client
 import io
 import ipaddress
+import itertools
 import json
 import os
 import re
+import shutil
 import socket
 import tempfile
 import threading
@@ -80,6 +82,7 @@ CALLS_PER_MINUTE = int(os.getenv("DATAPULSE_CALLS_PER_MINUTE", "600"))
 MAX_UPLOAD_BYTES = int(os.getenv("DATAPULSE_MAX_UPLOAD_MB", "25")) * 1024 * 1024
 # An .xlsx is a zip: a small one can unpack to gigabytes. Refuse those unopened.
 MAX_EXCEL_UNPACKED_BYTES = int(os.getenv("DATAPULSE_MAX_EXCEL_UNPACKED_MB", "250")) * 1024 * 1024
+MAX_EXCEL_TEXT_BYTES = 60 * 1024 * 1024
 # Rows stay in memory, so memory is what limits how many files can be open, not a
 # count: a small shop's file takes about 0.3 MB, a 25 MB file 35 to 70 MB. The rest of
 # the 512 MB is for the program itself (100) and for reading one large file (200).
@@ -183,6 +186,7 @@ _lock = threading.Lock()       # guards the registry; held only for a moment
 # One file is read at a time, because reading is what takes the most memory. Everyone
 # else keeps working meanwhile. Take this before _lock, never the other way round.
 _load_lock = threading.Lock()
+_excel_lock = threading.Lock()  # Excel is slow to read, so it has a queue of its own
 
 
 @asynccontextmanager
@@ -684,46 +688,129 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+# What counts as an empty cell: Excel's own errors, and the usual ways to write "none".
+_NO_VALUE = frozenset((
+    "", "#N/A", "#N/A N/A", "#NA", "-1.#IND", "-1.#QNAN", "-NaN", "-nan", "1.#IND", "1.#QNAN", "<NA>",
+    "N/A", "NA", "NULL", "NaN", "None", "n/a", "nan", "null",
+    "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#NULL!"))
+_MIDNIGHT = datetime.min.time()
+
+
+def _excel_cell(v: Any) -> Any:
+    """One cell as the CSV should have it: 5.0 is 5, and a date without a time is a date."""
+    if v is None or v is True or v is False:
+        return v
+    if isinstance(v, str):
+        return None if v in _NO_VALUE else v
+    if isinstance(v, float) and v.is_integer():
+        return int(v)
+    if isinstance(v, datetime) and v.time() == _MIDNIGHT:
+        return v.date()
+    return v
+
+
+def _headings(cells: list, width: int) -> list[str]:
+    """A name for every column, no two the same."""
+    out, seen = [], set()
+    for n in range(width):
+        v = cells[n] if n < len(cells) else None
+        name = base = "" if v is None else str(v)
+        if not name:
+            name = base = f"Unnamed: {n}"
+        k = 0
+        while name in seen:
+            k += 1
+            name = f"{base}.{k}"
+        seen.add(name)
+        out.append(name)
+    return out
+
+
+def _xlsx_to_csv(src_path: str, out_path: str) -> None:
+    """The first sheet, one row at a time. A sheet read whole took hundreds of MB; this
+    holds one row, and the workbook's list of different texts."""
+    import openpyxl  # lazy: keeps base memory/startup low for the CSV path
+
+    book = openpyxl.load_workbook(src_path, read_only=True, data_only=True, keep_links=False)
+    try:
+        sheet = book.worksheets[0]
+        sheet.reset_dimensions()  # the size a file claims can be wrong
+        rows = (_trimmed([_excel_cell(v) for v in row]) for row in sheet.iter_rows(values_only=True))
+        top = list(itertools.islice(rows, tidy.HEAD_ROWS))
+        wide = max(map(len, top), default=0)
+        first = tidy.header_index([["" if v is None else str(v) for v in r] + [""] * (wide - len(r)) for r in top])
+        head, width = (top[first] if top else []), wide
+        with tempfile.TemporaryFile("w+", prefix="datapulse_", encoding="utf-8", newline="") as body:
+            write, blank = csv.writer(body, lineterminator="\n").writerow, 0
+            for row in itertools.chain(top[first + 1:], rows):
+                if not row:  # kept only if more rows follow
+                    blank += 1
+                    continue
+                for _ in range(blank):
+                    write([None] * max(width, 1))
+                blank = 0
+                width = max(width, len(row))
+                write(row + [None] * (width - len(row)))
+            body.seek(0)
+            with open(out_path, "w", encoding="utf-8", newline="") as out:
+                csv.writer(out, lineterminator="\n").writerow(_headings(head, width))
+                if width == wide:
+                    shutil.copyfileobj(body, out, 1024 * 1024)
+                else:  # a later row was wider than the first ones: bring the rest up to it
+                    done = csv.writer(out, lineterminator="\n")
+                    for row in csv.reader(body):
+                        done.writerow(row + [""] * (width - len(row)))
+    finally:
+        book.close()
+
+
+def _trimmed(row: list) -> list:
+    while row and row[-1] is None:
+        row.pop()
+    return row
+
+
+def _xls_to_csv(src_path: str, out_path: str) -> None:
+    """The old format. It holds at most 65,536 rows, so it can be read whole."""
+    import pandas as pd  # lazy
+
+    top = pd.read_excel(src_path, sheet_name=0, header=None, nrows=tidy.HEAD_ROWS, dtype=str)
+    first = tidy.header_index(top.fillna("").values.tolist())
+    # dtype=object keeps text as text: "0987654321" must not become a number.
+    df = pd.read_excel(src_path, sheet_name=0, header=first, dtype=object)
+    for i in range(df.shape[1]):
+        df.isetitem(i, df.iloc[:, i].map(
+            lambda v: v.date() if isinstance(v, datetime) and not pd.isna(v) and v.time() == _MIDNIGHT else v))
+    df.to_csv(out_path, index=False)
+
+
 def _excel_to_csv(src_path: str) -> str:
     """Read the first sheet of an Excel file and write it to a temp CSV path.
 
-    By converting to CSV and then feeding it through the same read_csv_auto
-    path as a normal upload, Excel files get byte-for-byte identical column
-    detection, table, chart and export behaviour. pandas is imported lazily so
-    the dependency is only loaded when an Excel file is actually uploaded.
+    By converting to CSV and then feeding it through the same read_csv_auto path as a
+    normal upload, Excel files get the same column detection, charts and export.
     """
     try:
         with zipfile.ZipFile(src_path) as z:
-            unpacked = sum(i.file_size for i in z.infolist())
+            parts = {i.filename: i.file_size for i in z.infolist()}
     except zipfile.BadZipFile:
-        unpacked = 0  # an old .xls, or not Excel at all: the reader below says so
-    if unpacked > MAX_EXCEL_UNPACKED_BYTES:
+        parts = {}  # an old .xls, or not Excel at all: the reader below says so
+    # The list of different texts is the one part that must be held in memory.
+    if sum(parts.values()) > MAX_EXCEL_UNPACKED_BYTES or parts.get("xl/sharedStrings.xml", 0) > MAX_EXCEL_TEXT_BYTES:
         raise HTTPException(status_code=413, detail="This Excel file is too large once opened. "
                             "Save the sheet you need as CSV and upload that.")
 
-    import pandas as pd  # lazy: keeps base memory/startup low for the CSV path
-
+    out = tempfile.NamedTemporaryFile(prefix="datapulse_", suffix=".csv", delete=False)
+    out.close()
     try:
-        # sheet_name=0 -> first sheet. Engine is chosen from the file extension
-        # (openpyxl for .xlsx, xlrd for legacy .xls).
-        top = pd.read_excel(src_path, sheet_name=0, header=None, nrows=tidy.HEAD_ROWS, dtype=str)
-        first = tidy.header_index(top.fillna("").values.tolist())
-        # dtype=object keeps text as text: "0987654321" must not become a number.
-        df = pd.read_excel(src_path, sheet_name=0, header=first, dtype=object)
-        midnight = datetime.min.time()
-        for i in range(df.shape[1]):
-            df.isetitem(i, df.iloc[:, i].map(
-                lambda v: v.date() if isinstance(v, datetime) and not pd.isna(v) and v.time() == midnight else v))
+        (_xlsx_to_csv if parts else _xls_to_csv)(src_path, out.name)
     except Exception as exc:  # noqa: BLE001 - any read failure -> friendly 400
+        os.unlink(out.name)
         raise HTTPException(
             status_code=400,
-            detail=f"Could not read this Excel file. {str(exc).splitlines()[0]}",
+            detail=f"Could not read this Excel file. {(str(exc).splitlines() or [''])[0]}",
         ) from exc
-
-    csv_tmp = tempfile.NamedTemporaryFile(prefix="datapulse_", suffix=".csv", delete=False)
-    csv_tmp.close()
-    df.to_csv(csv_tmp.name, index=False)
-    return csv_tmp.name
+    return out.name
 
 
 # ---------------------------------------------------------------------------
@@ -964,7 +1051,7 @@ async def upload_dataset(file: UploadFile = File(...),
         def load() -> Dataset:
             path = tmp.name
             if is_excel:
-                with _loading(tmp.name):
+                with _excel_lock:
                     path = _excel_to_csv(tmp.name)
                 cleanup.append(path)
             return _create_dataset(path, name=filename, source="upload", user_id=user)
