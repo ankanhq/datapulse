@@ -19,6 +19,9 @@ _RS = r"(?:₹|rs\.?|inr|\$|€|£)"
 # An amount with a currency sign, thousands commas (1,25,000 or 125,000) or both.
 _AMOUNT = (rf"^\s*[-(]?\s*{_RS}?\s*-?\s*(?:\d{{1,3}}(?:,\d{{2,3}})*,\d{{3}}|\d+)(?:\.\d+)?\s*"
            rf"(?:/-)?\s*{_RS}?\s*\)?\s*$")
+# Written as in much of Europe and South America: 1.234,50 or 12,5. One or two digits
+# after the comma, so "1,234" is never taken for this.
+_COMMA = rf"^\s*-?\s*{_RS}?\s*-?\s*(?:\d{{1,3}}(?:[.\x{{00A0}} ]\d{{3}})+|\d+)(?:,\d{{1,2}})?\s*{_RS}?\s*$"
 SHORT_YEAR = r"^\s*[0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{2}\s*$"
 # Day first, as in India and most of the world; month first only if that can't fit.
 _DATES = ["%d/%m/%y", "%d-%m-%y", "%d.%m.%y", "%m/%d/%y", "%m-%d-%y",
@@ -140,6 +143,15 @@ def fix_columns(con, table: str) -> None:  # noqa: ANN001
             f"COUNT(*) FILTER (REGEXP_MATCHES({col}, '^\\s*0[0-9]')) FROM {tbl} WHERE {full}",
             [_AMOUNT, rf"{_RS}|,|/-"]).fetchone()
         if not n:
+            continue
+        comma, tails = con.execute(
+            f"SELECT COUNT(*) FILTER (REGEXP_MATCHES({col}, ?, 'i')), "
+            f"COUNT(*) FILTER (REGEXP_MATCHES({col}, ',[0-9]{{1,2}}[^0-9]*$')) FROM {tbl} WHERE {full}", [_COMMA]).fetchone()
+        if comma == n and tails and not con.execute(
+                f"SELECT COUNT(*) FROM {tbl} WHERE REGEXP_MATCHES({col}, '^\\s*0[0-9]')").fetchone()[0]:
+            con.execute(f"ALTER TABLE {tbl} ALTER {col} TYPE DOUBLE USING "
+                        f"TRY_CAST(REPLACE(REGEXP_REPLACE({col}, '[^0-9,]', '', 'g'), ',', '.') AS DOUBLE) "
+                        f"* CASE WHEN REGEXP_MATCHES({col}, '^[^0-9]*-') THEN -1 ELSE 1 END")
             continue
         if amounts == n and marked and not codes:
             digits = f"REGEXP_REPLACE({col}, '[^0-9.]', '', 'g')"

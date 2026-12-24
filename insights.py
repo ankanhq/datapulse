@@ -39,6 +39,7 @@ Low confidence is always stated plainly in the ``explanation`` text.
 
 from __future__ import annotations
 
+import math
 import concurrent.futures as _futures
 import logging
 import os
@@ -149,19 +150,21 @@ def _plain(column: Any) -> str:
     return " ".join(str(column).replace("_", " ").split())
 
 
-def _multiple_phrase(pct: float) -> str:
-    """A big percentage lead/change (meant for >200%) as a human multiple.
+def _times(ratio: float) -> str:
+    """How many times as many: 5.3247 -> "5.3 times", 12.4 -> "12 times"."""
+    return f"{_pct(ratio) if ratio >= 10 else f'{ratio:.1f}'.replace('.0', '')} times"
 
-    A "466% ahead" gap means the leader is 1 + 4.66 = 5.66× the runner-up; this
-    renders it to the nearest half-multiple with an honest hedge word, e.g.
-    "almost 6×" / "about 3.5×". The exact percentage always stays in
-    supporting_metrics — this is copy only.
-    """
-    ratio = 1.0 + abs(pct) / 100.0
-    r = round(ratio * 2) / 2.0            # nearest 0.5
-    approx = "almost" if ratio < r else "about"
-    num = f"{r:.1f}".rstrip("0").rstrip(".")
-    return f"{approx} {num}×"
+
+def _pct(x: float) -> int:
+    """A whole percentage with halves rounded up, as the page rounds them. Python's own
+    rounding takes 68.5 to 68, and the card beside the sentence would say 69."""
+    return math.floor(abs(x) + 0.5 + 1e-9) * (-1 if x < 0 else 1)
+
+
+def _by_chance(before: int, after: int) -> bool:
+    """Whether two counts are close enough that the difference means nothing: 7 rows
+    and then 6, or 144 and then 150. Counts wobble by about their square root."""
+    return abs(after - before) < max(2.5 * math.sqrt(before + after), 0.05 * before)
 
 
 def _sample_weight(n: int) -> float:
@@ -311,7 +314,7 @@ _WHY_TEMPLATES: dict[str, dict[str, str]] = {
     "missing_data": {
         "student": "Missing values can quietly skew averages and charts, so it's good to know where the gaps are.",
         "analyst": "Columns with heavy nulls bias aggregates and correlations; treat their metrics with caution.",
-        "founder": "Any total or average from these columns leaves the blank rows out.",
+        "founder": "What you learn from a column with blanks is only about the rows that are filled in.",
         "manager": "Decisions leaning on these columns rest on incomplete data. Tell the team.",
         "researcher": "Missingness threatens validity; the null rate below indicates where imputation or exclusion is needed.",
     },
@@ -676,8 +679,8 @@ def _exec_card(cur, table, where, params, mode, total, all_names, numeric, dates
         id="executive_summary", title="What is in this file", category="executive_summary",
         explanation=_LEAD_IN[mode] + (
             f"This file has {_fmt(total)} rows and {_fmt(len(all_names))} columns "
-            f"({_fmt(len(numeric))} numeric, {_fmt(len(dates))} date, {_fmt(len(texts))} text)."
-            + (f" It spans {facts_exec['date_span']}." if facts_exec.get("date_span") else "")
+            f"({_fmt(len(numeric))} with numbers, {_fmt(len(dates))} with dates, {_fmt(len(texts))} with text)."
+            + (f" The dates go from {facts_exec['date_span']}." if facts_exec.get("date_span") else "")
             + ("" if total >= SMALL_SAMPLE else
                f" Note: with only {_fmt(total)} rows, confidence is limited.")
         ),
@@ -848,8 +851,9 @@ def _missing_insights(cur, table, columns, where, params, total, missing_by_colu
     return [_insight(
         id="missing_data", title=f"{_fmt(n_flagged)} {col_word} {col_verb} many blanks",
         category="missing_data",
-        explanation=f"{_plain(worst_col)} is blank in {flagged[worst_col]['missing_pct']}% of rows, "
-                    f"so any total or average from it leaves those rows out."
+        explanation=f"{_plain(worst_col)} is blank in {_pct(flagged[worst_col]['missing_pct'])}% of rows, "
+                    + ("so any total or average from it leaves those rows out."
+                       if missing_by_column[worst_col]["type"] == "number" else "so it can't tell you about those rows.")
                     + ("" if total >= SMALL_SAMPLE else " There are only a few rows, so be careful with this.")
                     + _tech(mode, f" ({_fmt(n_flagged)} {col_word} over the {int(MISSING_FLAG*100)}% mark)"),
         why_it_matters=_why("missing_data", mode, {}),
@@ -861,7 +865,8 @@ def _missing_insights(cur, table, columns, where, params, total, missing_by_colu
             "flagged": {c: flagged[c]["missing_pct"] for c in flagged},
             "worst_column": worst_col, "worst_missing_pct": flagged[worst_col]["missing_pct"],
         },
-        what_to_check_next=f"Fill in the blanks in {_plain(worst_col)} if you can, or leave it out of your totals.",
+        what_to_check_next=f"Fill in the blanks in {_plain(worst_col)} if you can"
+                           + (", or leave it out of your totals." if missing_by_column[worst_col]["type"] == "number" else "."),
         notability=min(1.0, worst_frac) * 0.6,
     )]
 
@@ -924,13 +929,13 @@ def _concentration_insights(cur, table, texts, where, params, total, missing_fra
             share2 = second_count / total
             if share - share2 < CONCENTRATION_LEAD:
                 continue  # neck and neck: neither group dominates
-            runner_clause = f", and {share2*100:.0f}% have {second}."
+            runner_clause = f", and {_pct(share2*100)}% have {second}."
             runner_metrics = {"runner_up": second, "runner_up_count": second_count,
                               "runner_up_share_pct": round(share2 * 100, 2)}
         out.append(_insight(
             id=f"concentration_{name}", title=f"Most common {_plain(name)}: {label}",
             category="hidden_patterns",
-            explanation=f"{share*100:.0f}% of rows ({_fmt(count)} of {_fmt(total)}) have {label} "
+            explanation=f"{_pct(share*100)}% of rows ({_fmt(count)} of {_fmt(total)}) have {label} "
                         f"as the {_plain(name)}"
                         + runner_clause
                         + (" Your totals mostly describe this group." if share > 0.5 else "")
@@ -995,18 +1000,22 @@ def _trend_insights(cur, table, dates, numeric, where, params, total, missing_fr
     # displayed precision (2 dp), or a poor fit (R² < STRONG_CORR), is NOT a
     # trend — say "No clear trend over time" and don't claim a direction.
     slope_disp = round(float(slope), 2)
-    trend_clear = (r2 >= STRONG_CORR) and (abs(slope_disp) > 0)
+    # And the change over the whole time must be worth telling: 3 rows a day becoming 2 isn't.
+    start, end = (max(0.0, float(v)) for v in (yhat[0], yhat[-1]))
+    worth = abs(end - start) >= max(2.0, 0.25 * float(y.mean()))
+    trend_clear = (r2 >= STRONG_CORR) and (abs(slope_disp) > 0) and worth
     if trend_clear:
         direction = "increasing" if slope > 0 else "decreasing"
         title = f"{'More' if slope > 0 else 'Fewer'} rows per day over time"
         plain = (f"The number of rows per day is going {'up' if slope > 0 else 'down'}: "
-                 f"{_fmt(first_c)} on the first day and {_fmt(last_c)} on the last.")
+                 f"about {_fmt(_pct(start))} a day at the start and {_fmt(_pct(end))} at the end.")
         next_step = "Check if this happens every year at this time, or if it is new."
     else:
         direction = "flat"
         title = "No clear trend over time"
         plain = "The number of rows per day goes up and down with no clear direction."
         next_step = "Look at one group at a time. A group can change even when the whole does not."
+        r2 = min(r2, 0.05)  # nothing found, so nothing to put at the top
 
     # evidence: earliest and latest rows in time
     ev_rows = (_rowids(cur, table, where, params, extra_sql=f"{ident} IS NOT NULL",
@@ -1114,8 +1123,8 @@ def _time_pattern_insights(cur, table, dates, texts, where, params, total, missi
     effect = max(0.0, min(1.0, share * 7.0 - 1.0))
     return [_insight(
         id="time_pattern", title=f"{top_wd} is the busiest day", category="hidden_patterns",
-        explanation=(f"{top_wd} is your busiest day, with {share*100:.0f}% of all rows. "
-                     f"If every day were the same, it would be {EVEN*100:.0f}%.")
+        explanation=(f"{top_wd} is your busiest day, with {_pct(share*100)}% of all rows. "
+                     f"If every day were the same, it would be {_pct(EVEN*100)}%.")
                     + month_clause + cat_clause
                     + _tech(mode, f" (even day = {EVEN*100:.0f}%; {top_wd} = {share*100:.1f}%)"),
         why_it_matters=_why("time_pattern", mode, {}),
@@ -1325,6 +1334,20 @@ def _anomaly_insights(cur, table, numeric, where, params, total, missing_frac, m
 # What changed most — first-half vs second-half by category.
 # ---------------------------------------------------------------------------
 
+def _steady(what: str, date_col: str, first: int, second: int, mode: str) -> dict:
+    return _insight(
+        id="what_changed", title="No big change between the two halves",
+        category="what_changed_most",
+        explanation=f"{what} stayed about the same from the first half of the dates to the second. "
+                    "The small differences could be chance."
+                    + _tech(mode, f" ({first:,} rows, then {second:,})"),
+        why_it_matters=_why("what_changed", mode, {}), confidence=0.0, trust_score=0,
+        is_limitation=True, evidence_columns=[date_col],
+        what_to_check_next="Compare two periods of your own in Compare.",
+        notability=0.0,
+    )
+
+
 def _what_changed_insights(cur, table, dates, texts, numeric, where, params, missing_frac, mode) -> list[dict]:
     if not dates:
         return [_insight(
@@ -1387,6 +1410,10 @@ def _what_changed_insights(cur, table, dates, texts, numeric, where, params, mis
             n_second = sum(int(v) for v in second.values())
             if not movers or (n_first < MIN_HALF_N and n_second < MIN_HALF_N):
                 return []
+            real = [m for m in movers if not _by_chance(m["first_half"], m["second_half"])]
+            if not real:
+                return [_steady(f"The rows for each {_plain(dim)}", date_col, n_first, n_second, mode)]
+            movers = real + [m for m in movers if m not in real]
             top = movers[0]
             base = max(1, top["first_half"])
             pct = 100 * top["delta"] / base
@@ -1407,14 +1434,14 @@ def _what_changed_insights(cur, table, dates, texts, numeric, where, params, mis
             if (leader_label == top["label"] and leader_label not in (None, "")
                     and second_label not in (None, "") and second_total > 0):
                 lead_pct = (leader_total - second_total) / second_total * 100
-                # Over 200%, a raw "%" reads worse than a multiple ("almost 6×").
-                lead_txt = (f"{_multiple_phrase(lead_pct)} ahead" if lead_pct > 200
-                            else f"{lead_pct:.0f}% ahead")
-                lead_clause = f" It has the most rows of any {_plain(dim)}, {lead_txt} of {second_label}."
+                # Over 200%, a raw "%" reads worse than a multiple ("6 times").
+                lead_txt = (f"{_times(leader_total / second_total)} as many as" if lead_pct > 200
+                            else f"{_pct(lead_pct)}% more than")
+                lead_clause = f" It has the most rows of any {_plain(dim)}, {lead_txt} {second_label}."
                 lead_metrics = {"leader_total": leader_total, "second_total": second_total,
                                 "second_label": second_label, "lead_pct": round(lead_pct, 2)}
             # A change over 200% likewise reads better as a multiple.
-            change_txt = (f"{_multiple_phrase(pct)} more" if pct > 200 else f"{pct:+.0f}%")
+            change_txt = (f"{_times(top['second_half'] / base)} as many" if pct > 200 else f"{_pct(pct):+d}%")
             return [_insight(
                 id="what_changed", title=f"{top['label']} changed the most",
                 category="what_changed_most",
@@ -1446,7 +1473,9 @@ def _what_changed_insights(cur, table, dates, texts, numeric, where, params, mis
     base = max(1, n_first)
     effect = min(1.0, abs(delta) / base)
     vpct = 100 * delta / base
-    vol_txt = (f"{_multiple_phrase(vpct)} more" if vpct > 200 else f"{vpct:+.0f}%")
+    if _by_chance(n_first, n_second):
+        return [_steady("The number of rows", date_col, n_first, n_second, mode)]
+    vol_txt = (f"{_times(n_second / base)} as many" if vpct > 200 else f"{_pct(vpct):+d}%")
     return [_insight(
         id="what_changed", title=f"{'More' if delta > 0 else 'Fewer' if delta < 0 else 'As many'} rows in the second half",
         category="what_changed_most",
