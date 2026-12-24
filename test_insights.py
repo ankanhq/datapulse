@@ -1393,3 +1393,12 @@ def test_admin_says_so_when_the_key_is_missing(monkeypatch):
     monkeypatch.setattr(main.auth, "SUPABASE_SERVICE_ROLE_KEY", "")
     assert client.get("/admin/me").json() == {"admin": False}
     assert client.get("/admin/users").status_code == 503
+
+
+def test_near_tie_is_not_dominant_and_single_outlier_says_most():
+    rows = ["city,amount"] + [f"{['Kolkata', 'Delhi'][i % 2]},{9000 if i == 20 else 100 + i % 7 * 10}"
+                              for i in range(60)]
+    ds = _paste("\n".join(rows))
+    found = {i["id"]: i for i in client.get(f"/datasets/{ds}/insights").json()["insights"]}
+    assert "concentration_city" not in found, "30 against 30 is a tie"
+    assert "while most sit between" in found["anomaly_amount"]["explanation"]

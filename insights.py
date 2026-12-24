@@ -62,6 +62,7 @@ _POOL = _futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="insight")
 SMALL_SAMPLE = 30          # below this we warn that findings are unreliable
 MISSING_FLAG = 0.20        # a column missing >20% of values is flagged
 CONCENTRATION_FLAG = 0.40  # a category holding >40% of rows is "dominant"
+CONCENTRATION_LEAD = 0.05  # and it must lead the runner-up by this much
 MIN_OUTLIER_N = 20         # need at least this many rows for IQR outlier logic
 MIN_CORR_N = 10            # need at least this many paired rows for a correlation
 STRONG_CORR = 0.30         # |r| at/above this is reported as a real relationship
@@ -911,6 +912,8 @@ def _concentration_insights(cur, table, texts, where, params, total, missing_fra
         if runner and total:
             second, second_count = runner
             share2 = second_count / total
+            if share - share2 < CONCENTRATION_LEAD:
+                continue  # neck and neck: neither group dominates
             runner_clause = f" — more than the next ('{second}', {share2*100:.0f}%)."
             runner_metrics = {"runner_up": second, "runner_up_count": second_count,
                               "runner_up_share_pct": round(share2 * 100, 2)}
@@ -1296,10 +1299,10 @@ def _anomaly_insights(cur, table, numeric, where, params, total, missing_frac, m
             side = "above" if above else "below"
             if rare_but_real:
                 explanation = (f"One value is clearly far outside the normal range — "
-                               f"{_fmt(mn_out)}, while the rest sit between {lo_str} and {hi_str}.")
+                               f"{_fmt(mn_out)}, while most sit between {lo_str} and {hi_str}.")
             else:
                 explanation = (f"One value of {_fmt(mn_out)} stands far {side} the rest, "
-                               f"which sit between {lo_str} and {hi_str}.")
+                               f"most of which sit between {lo_str} and {hi_str}.")
         else:
             range_str = f"{_fmt(mn_out)} to {_fmt(mx_out)}"
             if rare_but_real:
