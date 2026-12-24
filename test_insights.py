@@ -1581,3 +1581,29 @@ def test_bad_filter_value_is_explained():
         r = client.get(f"/datasets/{d['dataset_id']}/query",
                        params={"filters": f'[{{"col":"{col}","op":"gte","value":"abc"}}]'})
         assert r.status_code == 400 and kind in r.json()["detail"]
+
+
+# --- profile picture ---------------------------------------------------------
+
+def test_profile_picture_is_private_checked_and_deleted_with_the_account():
+    import base64
+    a, b = ({"Authorization": f"Bearer {_token(sub=s, email=f'{s}@example.com')}"} for s in ("pic-a", "pic-b"))
+    get = lambda h: client.get("/account/picture", headers=h).json()["picture"]  # noqa: E731
+    put = lambda v, h=a: client.put("/account/picture", json={"picture": v}, headers=h)  # noqa: E731
+    assert client.get("/account/picture", headers={"Authorization": ""}).status_code == 401
+    assert get(a) is None
+    assert put("panda").json() == {"picture": "panda"} and get(a) == "panda" and get(b) is None
+
+    photo = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0" + b"x" * 900).decode()
+    assert put(photo).status_code == 200 and get(a) == photo
+    for bad in ("", "Panda!", "https://example.com/a.jpg", "javascript:alert(1)",
+                "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
+                "data:image/jpeg;base64," + base64.b64encode(b"<svg onload=x>").decode(),
+                photo + "\n", photo + "A" * 70_000):
+        assert put(bad).status_code == 400, bad[:40]
+    assert get(a) == photo, "a refused picture must not replace the old one"
+
+    assert client.delete("/account/picture", headers=a).json() == {"picture": None} and get(a) is None
+    put("fox")
+    client.delete("/account", headers=a)
+    assert get(a) is None

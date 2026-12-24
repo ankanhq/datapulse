@@ -153,6 +153,10 @@ def _create_tables() -> None:
     _exec("CREATE INDEX IF NOT EXISTS idx_weekly_user ON weekly_emails (user_id)")
     if _backend == "postgres":
         _exec("ALTER TABLE weekly_emails ENABLE ROW LEVEL SECURITY")
+    # The picture beside someone's name: a character's name, or their own small photo.
+    _exec("CREATE TABLE IF NOT EXISTS pictures (user_id TEXT PRIMARY KEY, picture TEXT NOT NULL)")
+    if _backend == "postgres":
+        _exec("ALTER TABLE pictures ENABLE ROW LEVEL SECURITY")
 
 
 # --- datasets --------------------------------------------------------------
@@ -339,6 +343,22 @@ def delete_weekly_by_token(token: str) -> None:
     _exec("DELETE FROM weekly_emails WHERE token = ?", (token,))
 
 
+# --- profile picture -------------------------------------------------------
+
+def get_picture(user_id: str) -> Optional[str]:
+    row = _exec("SELECT picture FROM pictures WHERE user_id = ?", (user_id,)).fetchone()
+    return row[0] if row else None
+
+
+def save_picture(user_id: str, picture: str) -> None:
+    _exec("INSERT INTO pictures (user_id, picture) VALUES (?, ?) "
+          "ON CONFLICT (user_id) DO UPDATE SET picture = excluded.picture", (user_id, picture))
+
+
+def delete_picture(user_id: str) -> None:
+    _exec("DELETE FROM pictures WHERE user_id = ?", (user_id,))
+
+
 # --- the owner's admin page ------------------------------------------------
 
 def usage_by_user() -> dict[str, dict[str, Any]]:
@@ -376,4 +396,5 @@ def delete_user_data(user_id: str) -> list[str]:
         _exec("DELETE FROM reports WHERE user_id = ?", (user_id,))
         _exec("DELETE FROM shares WHERE user_id = ?", (user_id,))
         _exec("DELETE FROM weekly_emails WHERE user_id = ?", (user_id,))
+        _exec("DELETE FROM pictures WHERE user_id = ?", (user_id,))
     return dataset_ids
