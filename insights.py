@@ -77,7 +77,7 @@ STRONG_CORR_TITLE = 0.70   # at/above this is "strongly related"
 
 # Top-insights gating (Fix 2): drop nothing-burgers, don't pad a weak headline.
 TOP_MIN_TRUST = 20         # a headline "Top insight" must beat this trust score
-TOP_STRONG_TRUST = 40      # need >=2 findings above this to justify a Top section
+TOP_STRONG_TRUST = 40      # need a finding above this to justify a Top section
 
 # Identifier detection (Fix 4).
 ID_UNIQUE_FRAC = 0.95      # distinct >= 95% of rows -> treated as an identifier
@@ -192,6 +192,18 @@ def _corr_relation(r: float) -> tuple[str, str]:
     return "strongly related", "strong"
 
 
+# Words that name an amount. Small shops sell in whole rupees, so in a short file
+# every total can be a different whole number and look like an ID by its values.
+_MEASURE_NAME_TOKENS = frozenset(
+    "amount amt total subtotal price rate cost sale sales revenue turnover profit margin income "
+    "expense expenses spend spent salary wage fee fees tax gst discount paid due balance value "
+    "qty quantity units stock weight".split())
+
+
+def _looks_like_measure_name(name: str) -> bool:
+    return any(t in _MEASURE_NAME_TOKENS for t in re.split(r"[^a-z0-9]+", name.lower()))
+
+
 def _looks_like_id_name(name: str) -> bool:
     """True if a column name reads like an identifier (id, _id, uuid, key, index)."""
     low = name.lower()
@@ -220,6 +232,8 @@ def _identifier_columns(cur, table, numeric, integer_cols, where, params, total)
             continue
         if name not in integer_cols:
             continue  # float/decimal measurement — never an id by shape alone
+        if _looks_like_measure_name(name):
+            continue  # an amount, however its values look
         ident = _qi(name)
         try:
             nd, nn = cur.execute(
@@ -585,7 +599,7 @@ def _compute(con, table, columns, where, params, mode, numeric, dates, texts, al
 
     # top_insights (Fix 2): only real, high-trust findings headline here. Drop
     # nothing-burgers (trust <= TOP_MIN_TRUST), rank by trust then effect size,
-    # and if there aren't at least two genuinely strong findings, don't pad the
+    # and if there isn't one genuinely strong finding, don't pad the
     # section — say so honestly. Low-trust items still live in their detailed
     # sections below (they're all appended to `insights` afterwards).
     # Plain-language digest of the same headline findings (purely additive: no
@@ -604,7 +618,7 @@ def _compute(con, table, columns, where, params, mode, numeric, dates, texts, al
             key=lambda f: (f["trust_score"], f["_notability"]), reverse=True,
         )
         strong = [f for f in eligible if f["trust_score"] > TOP_STRONG_TRUST]
-        if len(strong) >= 2:
+        if strong:
             for rank, src in enumerate(eligible[:3], start=1):
                 top = dict(src)
                 top["id"] = f"top_insight_{rank}"

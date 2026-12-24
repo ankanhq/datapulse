@@ -1488,3 +1488,22 @@ def test_excel_that_unpacks_huge_is_refused(monkeypatch):
     assert send().status_code == 200
     monkeypatch.setattr(main, "MAX_EXCEL_UNPACKED_BYTES", 100)
     assert send().status_code == 413
+
+
+def _headlines(rows):
+    return client.get(f"/datasets/{_paste(chr(10).join(rows))}/insights").json()["key_takeaways"]
+
+
+def test_one_strong_finding_is_still_shown():
+    rows = ["city,amount"] + [f"{['Kolkata', 'Delhi'][i % 2]},{9000 if i == 20 else 100 + i % 7 * 10}"
+                              for i in range(60)]
+    heads = _headlines(rows)
+    assert len(heads) == 1 and "9,000" in heads[0]["text"]
+
+
+def test_whole_rupee_amounts_are_not_taken_for_ids():
+    amounts = [200 + i * 37 % 501 for i in range(60)]
+    amounts[9] = 99000
+    assert len(set(amounts)) == 60, "every amount differs, as in a real short file"
+    assert any("99,000" in h["text"] for h in _headlines(["Amount"] + [str(a) for a in amounts]))
+    assert not any("99,000" in h["text"] for h in _headlines(["Bill no"] + [str(a) for a in amounts]))
