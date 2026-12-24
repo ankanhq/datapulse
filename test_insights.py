@@ -23,6 +23,8 @@ os.environ.setdefault("DATAPULSE_SAMPLE_ROWS", "3000")
 # Auth + persistence config for tests: a known HS256 secret (so we can mint valid
 # tokens) and a throwaway SQLite metadata store.
 os.environ.setdefault("SUPABASE_JWT_SECRET", "test-jwt-secret-at-least-32-bytes-long-000")
+# One test account makes every call, far faster than a person would.
+os.environ["DATAPULSE_LOADS_PER_MINUTE"] = os.environ["DATAPULSE_CALLS_PER_MINUTE"] = "100000"
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{tempfile.mkdtemp()}/datapulse_test.db")
 
 import jwt
@@ -921,7 +923,7 @@ def test_jwks_asymmetric_token_is_accepted(monkeypatch):
     from cryptography.hazmat.primitives.asymmetric import ec
 
     priv = ec.generate_private_key(ec.SECP256R1())
-    es_token = jwt.encode({"sub": "ecc-user", "exp": int(time.time()) + 3600},
+    es_token = jwt.encode({"sub": "ecc-user", "aud": "authenticated", "exp": int(time.time()) + 3600},
                           priv, algorithm="ES256")
 
     class _FakeKey:
@@ -1434,3 +1436,55 @@ def test_near_tie_is_not_dominant_and_single_outlier_says_most():
     found = {i["id"]: i for i in client.get(f"/datasets/{ds}/insights").json()["insights"]}
     assert "concentration_city" not in found, "30 against 30 is a tie"
     assert "while most sit between" in found["anomaly_amount"]["explanation"]
+
+
+def test_loading_is_limited_per_account(monkeypatch):
+    monkeypatch.setattr(main, "LOADS_PER_MINUTE", 2)
+    monkeypatch.setattr(main.time, "time", lambda now=time.time(): now)
+    one, two = ({"Authorization": f"Bearer {_token(sub=s)}"} for s in ("busy-user", "calm-user"))
+    body = {"text": "a,b\n1,2\n3,4"}
+    codes = [client.post("/datasets/text", json=body, headers=one).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+    assert client.post("/datasets/text", json=body, headers=two).status_code == 200
+    assert client.get("/datasets", headers=one).status_code == 200, "reading still works"
+
+
+def test_only_sign_in_tokens_are_accepted():
+    def status(**claims):
+        token = jwt.encode({"sub": "x", "exp": int(time.time()) + 60, **claims},
+                           os.environ["SUPABASE_JWT_SECRET"], algorithm="HS256")
+        return client.get("/datasets", headers={"Authorization": f"Bearer {token}"}).status_code
+    assert status(aud="authenticated") == 200
+    assert status() == 401 and status(aud="something-else") == 401
+    forever = jwt.encode({"sub": "x", "aud": "authenticated"}, os.environ["SUPABASE_JWT_SECRET"], algorithm="HS256")
+    assert client.get("/datasets", headers={"Authorization": f"Bearer {forever}"}).status_code == 401
+
+
+def test_blocked_account_is_cut_off_at_once(monkeypatch):
+    monkeypatch.setattr(main, "_blocked_now", {"bad-user"})
+    r = client.get("/datasets", headers={"Authorization": f"Bearer {_token(sub='bad-user')}"})
+    assert r.status_code == 403 and "blocked" in r.json()["detail"]
+
+
+def test_answers_are_never_cached():
+    r = client.get("/datasets")
+    assert r.headers["cache-control"] == "no-store" and r.headers["x-content-type-options"] == "nosniff"
+
+
+def test_link_that_turns_private_after_the_check_is_refused(monkeypatch):
+    # The name passes the first check, then the connection lands on a local address.
+    monkeypatch.setattr(main, "_validate_public_url", lambda url: None)
+    with _csv_server({"body": "a,b\n1,2\n"}) as url:
+        r = client.post("/datasets/url", json={"url": url})
+    assert r.status_code == 400 and "private" in r.json()["detail"]
+
+
+def test_excel_that_unpacks_huge_is_refused(monkeypatch):
+    import pandas as pd
+    import io
+    buf = io.BytesIO()
+    pd.DataFrame({"a": [1, 2], "b": [3, 4]}).to_excel(buf, index=False)
+    send = lambda: client.post("/datasets", files={"file": ("x.xlsx", buf.getvalue())})  # noqa: E731
+    assert send().status_code == 200
+    monkeypatch.setattr(main, "MAX_EXCEL_UNPACKED_BYTES", 100)
+    assert send().status_code == 413

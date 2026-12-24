@@ -134,8 +134,9 @@ def _create_tables() -> None:
     _exec("CREATE INDEX IF NOT EXISTS idx_shares_user ON shares (user_id)")
     if _backend == "postgres":
         # Supabase can expose tables over its own API. Only this server, which
-        # owns the table, may read it.
-        _exec("ALTER TABLE shares ENABLE ROW LEVEL SECURITY")
+        # owns the tables, may read them.
+        for table in ("datasets", "reports", "shares"):
+            _exec(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
     # Who gets the Monday email: at most one per dataset. Turning it off deletes
     # the row, and the address with it. last_week is the Monday last sent.
     _exec(
