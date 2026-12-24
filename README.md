@@ -186,10 +186,11 @@ where `columns` is `[{ name, type, sql_type }]` and `type` is one of
 
 `POST /datasets/url` fetches a public CSV **server-side** and loads it through the
 exact same parsing/schema-detection path as an upload; the URL is stored so
-`POST /datasets/{id}/refresh` can re-pull the latest data in place. In Google
-Sheets: **File → Share → Publish to web → CSV**, then send that link. A
-published-to-web link is **public**, so this is for personal / non-confidential
-sheets only. The fetch is guarded against SSRF: only `http`/`https`, redirects are
+`POST /datasets/{id}/refresh` can re-pull the latest data in place. Any
+Google Sheets link works once the sheet is shared with **Anyone with the link**
+(it is turned into Google's CSV export of the open tab), and so do **Publish to
+web** links. Either way the sheet is **public** to whoever has the link, so this is
+for personal / non-confidential sheets only. The fetch is guarded against SSRF: only `http`/`https`, redirects are
 re-validated at every hop, and URLs resolving to private/loopback/link-local
 addresses (including via NAT64 / IPv4-mapped IPv6) are refused; responses are
 size-capped like uploads.

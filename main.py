@@ -31,7 +31,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Iterator, Optional
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 import duckdb
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Response, UploadFile
@@ -607,6 +607,45 @@ class _ValidatingRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+_SHEET_PATH = re.compile(r"^/spreadsheets(?:/u/\d+)?/d/(e/)?([\w-]+)(?:/([^/]*))?")
+
+
+def _is_google_sheet(url: str) -> bool:
+    parsed = urlparse(url)
+    return parsed.hostname == "docs.google.com" and bool(_SHEET_PATH.match(parsed.path))
+
+
+def _sheet_csv_url(url: str) -> str:
+    """Turn any Google Sheets link into its CSV address; leave other links alone.
+
+    People paste what the address bar or the Share button gives them (/edit?usp=sharing,
+    #gid=...). Google serves the same sheet as CSV at /export when anyone with the link
+    can view it. The open tab (gid) is kept; without one Google sends the first tab.
+    """
+    parsed = urlparse(url)
+    m = _SHEET_PATH.match(parsed.path) if parsed.hostname == "docs.google.com" else None
+    if not m:
+        return url
+    published, sheet_id, action = m.groups()
+    query = parse_qs(parsed.query)
+    if action == "gviz" or "csv" in query.get("output", []) + query.get("format", []):
+        return url
+    gid = (query.get("gid") or parse_qs(parsed.fragment).get("gid") or [""])[0]
+    params = {"output": "csv"} if published else {"format": "csv"}
+    if gid.isdigit():
+        params["gid"] = gid
+        if published:
+            params["single"] = "true"
+    if query.get("resourcekey"):
+        params["resourcekey"] = query["resourcekey"][0]
+    base = f"https://docs.google.com/spreadsheets/d/{published or ''}{sheet_id}"
+    return f"{base}/{'pub' if published else 'export'}?{urlencode(params)}"
+
+
+_SHEET_PRIVATE = ("That sheet is private or the link is wrong. In Google Sheets, press Share, set "
+                  "General access to \"Anyone with the link\", then paste the link again.")
+
+
 def _fetch_csv_url(url: str) -> str:
     """Fetch a public CSV URL server-side into a size-capped temp .csv file.
 
@@ -614,7 +653,8 @@ def _fetch_csv_url(url: str) -> str:
     redirect hop and rejects obvious non-CSV (HTML) responses. Returns the temp
     path; the caller must delete it.
     """
-    url = url.strip()
+    url = _sheet_csv_url(url.strip())
+    is_sheet = _is_google_sheet(url)
     _validate_public_url(url)
     opener = urllib.request.build_opener(_ValidatingRedirectHandler)
     req = urllib.request.Request(url, headers={"User-Agent": "Rowmira/1.0 (+csv-fetch)"})
@@ -625,8 +665,8 @@ def _fetch_csv_url(url: str) -> str:
     except urllib.error.HTTPError as exc:
         raise HTTPException(
             status_code=400,
-            detail=f"The link returned an error (HTTP {exc.code}). Make sure the sheet is "
-                   "published to the web and publicly accessible.",
+            detail=_SHEET_PRIVATE if is_sheet and exc.code in (401, 403, 404, 410) else
+                   f"The link returned an error (HTTP {exc.code}). Check that anyone can open it.",
         ) from exc
     except (urllib.error.URLError, socket.timeout, TimeoutError, ValueError) as exc:
         raise HTTPException(
@@ -639,8 +679,10 @@ def _fetch_csv_url(url: str) -> str:
         resp.close()
         raise HTTPException(
             status_code=400,
-            detail="That link returned a web page, not CSV. In Google Sheets use "
-                   "File → Share → Publish to web → CSV, then paste that link.",
+            # A private sheet answers with Google's sign-in page.
+            detail=_SHEET_PRIVATE if is_sheet else
+                   "That link opens a web page, not a CSV file. Paste a Google Sheets link "
+                   "or a direct link to a .csv file.",
         )
 
     tmp = tempfile.NamedTemporaryFile(prefix="datapulse_url_", suffix=".csv", delete=False)
