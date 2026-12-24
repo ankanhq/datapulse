@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import csv
 import hmac
+import http.client
 import io
 import ipaddress
 import json
@@ -27,6 +28,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+import zipfile
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -65,8 +67,15 @@ CORS_ALLOW_ORIGINS = list(dict.fromkeys([
     _APP_ORIGIN,
 ]))
 
+# How often one account may load data (upload, paste, link, refresh) and call
+# anything at all, per minute. Stops one person or script using up the small server.
+LOADS_PER_MINUTE = int(os.getenv("DATAPULSE_LOADS_PER_MINUTE", "20"))
+CALLS_PER_MINUTE = int(os.getenv("DATAPULSE_CALLS_PER_MINUTE", "600"))
+
 # Free-tier guard rails.
 MAX_UPLOAD_BYTES = int(os.getenv("DATAPULSE_MAX_UPLOAD_MB", "25")) * 1024 * 1024
+# An .xlsx is a zip: a small one can unpack to gigabytes. Refuse those unopened.
+MAX_EXCEL_UNPACKED_BYTES = int(os.getenv("DATAPULSE_MAX_EXCEL_UNPACKED_MB", "250")) * 1024 * 1024
 MAX_DATASETS = int(os.getenv("DATAPULSE_MAX_DATASETS", "8"))      # LRU cap
 DATASET_TTL_SECONDS = int(os.getenv("DATAPULSE_DATASET_TTL", "1800"))  # 30 min
 # The sample is capped so it loads instantly and stays light regardless of how
@@ -186,6 +195,17 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def _private_responses(request, call_next):  # noqa: ANN001, ANN201
+    """Answers hold people's rows: no browser or proxy may keep a copy."""
+    response = await call_next(request)
+    response.headers.setdefault("Cache-Control", "no-store")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return response
+
+
 # ---------------------------------------------------------------------------
 # Helpers.
 # ---------------------------------------------------------------------------
@@ -238,6 +258,27 @@ def _evict_locked() -> None:
         del _registry[oldest]
 
 
+_rate_lock = threading.Lock()
+_rate: dict[tuple[str, str], tuple[int, int]] = {}   # (kind, user) -> (minute, count)
+# People blocked since this process started. Supabase refuses them a new token at
+# once, but one they already hold stays valid for up to an hour; this closes that gap.
+_blocked_now: set[str] = set()
+
+
+def _check_rate(kind: str, user: str, limit: int) -> None:
+    minute = int(time.time() // 60)
+    with _rate_lock:
+        if len(_rate) > 5_000:
+            for k in [k for k, (m, _) in _rate.items() if m != minute]:
+                del _rate[k]
+        then, count = _rate.get((kind, user), (minute, 0))
+        count = count + 1 if then == minute else 1
+        _rate[(kind, user)] = (minute, count)
+    if count > limit:
+        raise HTTPException(status_code=429, headers={"Retry-After": "60"},
+                            detail="That's a lot in one minute. Wait a minute, then try again.")
+
+
 def require_user(authorization: Optional[str] = Header(None)) -> str:
     """FastAPI dependency: verify the Supabase bearer token and return the user id.
 
@@ -247,9 +288,19 @@ def require_user(authorization: Optional[str] = Header(None)) -> str:
         raise HTTPException(status_code=401, detail="Sign in required (missing bearer token).")
     token = authorization.split(" ", 1)[1].strip()
     try:
-        return auth.user_id_from_token(token)
+        user = auth.user_id_from_token(token)
     except auth.AuthError:
         raise HTTPException(status_code=401, detail="Invalid or expired session. Please sign in again.")
+    if user in _blocked_now:
+        raise HTTPException(status_code=403, detail="This account is blocked. Email rowmirasupport@gmail.com.")
+    _check_rate("call", user, CALLS_PER_MINUTE)
+    return user
+
+
+def require_loader(user: str = Depends(require_user)) -> str:
+    """For the endpoints that load a file or fetch a link, the heavy ones."""
+    _check_rate("load", user, LOADS_PER_MINUTE)
+    return user
 
 
 def require_email(authorization: Optional[str] = Header(None)) -> str:
@@ -369,7 +420,7 @@ def _build_table_locked(table: str, path: str, row_cap: Optional[int]) -> tuple[
         con.execute(f"DROP TABLE IF EXISTS {_qi(table)}")
         raise HTTPException(
             status_code=400,
-            detail=f"Could not read this file as CSV. {str(exc).splitlines()[0]}",
+            detail=f"Could not read this file as CSV. {str(exc).splitlines()[0].replace(path, 'the file')}",
         ) from exc
 
     codes = _zero_led_columns_locked(table, path)
@@ -533,6 +584,15 @@ def _excel_to_csv(src_path: str) -> str:
     detection, table, chart and export behaviour. pandas is imported lazily so
     the dependency is only loaded when an Excel file is actually uploaded.
     """
+    try:
+        with zipfile.ZipFile(src_path) as z:
+            unpacked = sum(i.file_size for i in z.infolist())
+    except zipfile.BadZipFile:
+        unpacked = 0  # an old .xls, or not Excel at all: the reader below says so
+    if unpacked > MAX_EXCEL_UNPACKED_BYTES:
+        raise HTTPException(status_code=413, detail="This Excel file is too large once opened. "
+                            "Save the sheet you need as CSV and upload that.")
+
     import pandas as pd  # lazy: keeps base memory/startup low for the CSV path
 
     try:
@@ -646,6 +706,30 @@ _SHEET_PRIVATE = ("That sheet is private or the link is wrong. In Google Sheets,
                   "General access to \"Anyone with the link\", then paste the link again.")
 
 
+def _connect_checked(base):  # noqa: ANN001, ANN202
+    """Check the address actually connected to, before anything is sent. A name can
+    answer with a public address when checked and a private one a moment later."""
+    class Checked(base):
+        def connect(self) -> None:
+            super().connect()
+            try:
+                _reject_if_private(self.sock.getpeername()[0])
+            except BaseException:
+                self.close()
+                raise
+    return Checked
+
+
+class _CheckedHTTP(urllib.request.HTTPHandler):
+    def http_open(self, req):  # noqa: ANN001, ANN201
+        return self.do_open(_connect_checked(http.client.HTTPConnection), req)
+
+
+class _CheckedHTTPS(urllib.request.HTTPSHandler):
+    def https_open(self, req):  # noqa: ANN001, ANN201
+        return self.do_open(_connect_checked(http.client.HTTPSConnection), req)
+
+
 def _fetch_csv_url(url: str) -> str:
     """Fetch a public CSV URL server-side into a size-capped temp .csv file.
 
@@ -656,7 +740,7 @@ def _fetch_csv_url(url: str) -> str:
     url = _sheet_csv_url(url.strip())
     is_sheet = _is_google_sheet(url)
     _validate_public_url(url)
-    opener = urllib.request.build_opener(_ValidatingRedirectHandler)
+    opener = urllib.request.build_opener(_ValidatingRedirectHandler, _CheckedHTTP, _CheckedHTTPS)
     req = urllib.request.Request(url, headers={"User-Agent": "Rowmira/1.0 (+csv-fetch)"})
     try:
         resp = opener.open(req, timeout=URL_FETCH_TIMEOUT)
@@ -727,7 +811,7 @@ def _name_from_url(url: str) -> str:
 
 @app.post("/datasets")
 async def upload_dataset(file: UploadFile = File(...),
-                         user: str = Depends(require_user)) -> dict[str, Any]:
+                         user: str = Depends(require_loader)) -> dict[str, Any]:
     """Receive a CSV or Excel upload, load it into an isolated table, return id + schema."""
     filename = file.filename or "upload.csv"
     lower = filename.lower()
@@ -784,7 +868,7 @@ class PasteRequest(BaseModel):
 
 
 @app.post("/datasets/text")
-def upload_text(req: PasteRequest, user: str = Depends(require_user)) -> dict[str, Any]:
+def upload_text(req: PasteRequest, user: str = Depends(require_loader)) -> dict[str, Any]:
     """Load pasted CSV / tab-separated text, exactly like an uploaded file.
 
     DuckDB's CSV reader auto-detects the delimiter, so spreadsheet copy-paste
@@ -819,7 +903,7 @@ class UrlRequest(BaseModel):
 
 
 @app.post("/datasets/url")
-def create_url_dataset(req: UrlRequest, user: str = Depends(require_user)) -> dict[str, Any]:
+def create_url_dataset(req: UrlRequest, user: str = Depends(require_loader)) -> dict[str, Any]:
     """Load a public CSV URL (e.g. a Google Sheet published to the web as CSV).
 
     The URL is fetched server-side through the same parsing/schema-detection path
@@ -890,7 +974,7 @@ def _refresh_from_source(meta: dict) -> dict[str, Any]:
 
 
 @app.post("/datasets/{dataset_id}/refresh")
-def refresh_dataset(dataset_id: str, user: str = Depends(require_user)) -> dict[str, Any]:
+def refresh_dataset(dataset_id: str, user: str = Depends(require_loader)) -> dict[str, Any]:
     """Re-fetch a URL-backed dataset's source and replace its data in place.
 
     Keeps the same dataset id (so the open view/filters stay valid).
@@ -993,7 +1077,7 @@ def internal_refresh_due(
 
 
 @app.post("/datasets/sample")
-def create_sample_dataset(user: str = Depends(require_user)) -> dict[str, Any]:
+def create_sample_dataset(user: str = Depends(require_loader)) -> dict[str, Any]:
     """Load the bundled demo dataset so first-time visitors see it work instantly."""
     if not os.path.exists(SAMPLE_FILE_PATH):
         raise HTTPException(
@@ -1975,7 +2059,10 @@ def admin_block(user_id: str, req: BlockRequest, admin: str = Depends(require_ad
     except auth.AdminUnavailable as exc:
         raise HTTPException(status_code=503, detail="Supabase didn't make that change. Try again.") from exc
     if req.blocked:
+        _blocked_now.add(user_id)
         db.stop_sending(user_id)
+    else:
+        _blocked_now.discard(user_id)
     return {"blocked": req.blocked}
 
 

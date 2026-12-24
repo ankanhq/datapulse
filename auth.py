@@ -84,7 +84,7 @@ def verify_token(token: str) -> dict:
                 key = client.get_signing_key_from_jwt(token).key
                 return jwt.decode(
                     token, key, algorithms=list(_ASYMMETRIC_ALGS),
-                    options={"verify_aud": False},
+                    audience="authenticated", options={"require": ["exp", "sub"]},
                 )
             except Exception:  # noqa: BLE001 - fall through to other methods
                 pass
@@ -94,7 +94,7 @@ def verify_token(token: str) -> dict:
         try:
             return jwt.decode(
                 token, SUPABASE_JWT_SECRET, algorithms=["HS256"],
-                options={"verify_aud": False},
+                audience="authenticated", options={"require": ["exp", "sub"]},
             )
         except Exception:  # noqa: BLE001
             pass
