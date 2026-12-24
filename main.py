@@ -45,6 +45,7 @@ import auth
 import cleaning
 import db
 import insights as insights_mod
+import tidy
 import weekly
 
 # ---------------------------------------------------------------------------
@@ -143,6 +144,7 @@ class Dataset:
     source_url: Optional[str] = None  # set when source == "url" (re-fetchable)
     created_at: float = field(default_factory=time.time)
     last_access: float = field(default_factory=time.time)
+    notes: list[str] = field(default_factory=list)  # what was left out on loading
 
     @property
     def column_names(self) -> list[str]:
@@ -163,6 +165,7 @@ class Dataset:
             "source_url": self.source_url,
             "row_count": self.row_count,
             "columns": self.columns,
+            "notes": self.notes,
         }
 
 
@@ -379,24 +382,50 @@ def _get_dataset(dataset_id: str, user_id: str) -> Dataset:
         return _reload_dataset_locked(meta)
 
 
-def _zero_led_columns_locked(table: str, path: str) -> list[str]:
-    """Whole-number columns whose values are written with a leading zero, such as
-    phone numbers and codes. As numbers they would lose the zero (and be averaged),
-    so they are loaded as text. Best effort: a failed check changes nothing."""
-    whole = [r[1] for r in con.execute(f"PRAGMA table_info({_qi(table)})").fetchall() if "INT" in r[2].upper()]
-    if not whole:
+def _read_as_text_locked(table: str, path: str) -> list[str]:
+    """Columns the reader would spoil, so they are loaded as text first: whole numbers
+    with a leading zero, such as phone numbers and codes (the zero would go), and dates
+    with a two-digit year (01/11/26 would become 26 November 2001). Best effort: a
+    failed check changes nothing."""
+    checks = []
+    for r in con.execute(f"PRAGMA table_info({_qi(table)})").fetchall():
+        col, kind = _qi(r[1]), r[2].upper()
+        if "INT" in kind:
+            checks.append((r[1], f"COALESCE(BOOL_OR(REGEXP_MATCHES({col}, '^\\s*0[0-9]')), false)"))
+        elif kind == "DATE":
+            checks.append((r[1], f"COALESCE(BOOL_OR(REGEXP_MATCHES({col}, '{tidy.SHORT_YEAR}')), false)"))
+    if not checks:
         return []
-    checks = ", ".join(f"COALESCE(BOOL_OR(REGEXP_MATCHES({_qi(c)}, '^\\s*0[0-9]')), false)" for c in whole)
     try:
         found = con.execute(
-            f"SELECT {checks} FROM read_csv_auto(?, header=true, ignore_errors=true, "
+            f"SELECT {', '.join(c for _, c in checks)} FROM read_csv_auto(?, header=true, ignore_errors=true, "
             f"null_padding=true, all_varchar=true)", [path]).fetchone()
     except duckdb.Error:
         return []
-    return [c for c, yes in zip(whole, found) if yes]
+    return [name for (name, _), yes in zip(checks, found) if yes]
 
 
-def _build_table_locked(table: str, path: str, row_cap: Optional[int]) -> tuple[list[dict], int]:
+def _build_table_locked(table: str, path: str, row_cap: Optional[int],
+                        notes: Optional[list[str]] = None) -> tuple[list[dict], int]:
+    """Load the file at ``path``, first putting right what trips up the reader (see
+    tidy.py). What was left out is added to ``notes``. Assumes ``_lock`` is held."""
+    if row_cap:  # our own sample file
+        return _load_table_locked(table, path, row_cap)
+    try:
+        ready, said = tidy.tidy_file(path)
+    except Exception:  # noqa: BLE001 - never worse than reading the file as it is
+        ready, said = path, []
+    try:
+        result = _load_table_locked(table, ready, None)
+    finally:
+        if ready != path:
+            os.unlink(ready)
+    if notes is not None:
+        notes += said
+    return result
+
+
+def _load_table_locked(table: str, path: str, row_cap: Optional[int]) -> tuple[list[dict], int]:
     """Load the CSV at ``path`` into ``table`` and validate the parsed shape.
 
     Assumes ``_lock`` is held. Returns ``(columns, row_count)`` or raises
@@ -423,7 +452,7 @@ def _build_table_locked(table: str, path: str, row_cap: Optional[int]) -> tuple[
             detail=f"Could not read this file as CSV. {str(exc).splitlines()[0].replace(path, 'the file')}",
         ) from exc
 
-    codes = _zero_led_columns_locked(table, path)
+    codes = _read_as_text_locked(table, path)
     if codes:
         types = ", ".join("'" + c.replace("'", "''") + "': 'VARCHAR'" for c in codes)
         con.execute(
@@ -433,6 +462,8 @@ def _build_table_locked(table: str, path: str, row_cap: Optional[int]) -> tuple[
             [path],
         )
 
+    if not row_cap:
+        tidy.fix_columns(con, table)
     info = con.execute(f"PRAGMA table_info({_qi(table)})").fetchall()
     # PRAGMA table_info -> (cid, name, type, notnull, dflt_value, pk)
     columns = [
@@ -471,10 +502,12 @@ def _create_dataset(path: str, name: str, source: str, user_id: str,
     table = f"ds_{dataset_id}"  # hex-only -> always a safe identifier
 
     with _lock:
-        columns, row_count = _build_table_locked(table, path, row_cap)
+        notes: list[str] = []
+        columns, row_count = _build_table_locked(table, path, row_cap, notes)
         ds = Dataset(
             id=dataset_id, table=table, columns=columns, row_count=row_count,
             source=source, name=name, user_id=user_id, source_url=source_url,
+            notes=notes,
         )
         _registry[dataset_id] = ds
         _evict_locked()
@@ -521,6 +554,15 @@ def _build_where(ds: Dataset, filters_json: Optional[str]) -> tuple[str, list[An
                 status_code=400,
                 detail=f"Operator {op!r} is not valid for {col_type} column {col!r}.",
             )
+        try:
+            if col_type == "number":
+                value = float(str(value).replace(",", ""))
+                if value != value or abs(value) == float("inf"):
+                    raise ValueError
+            elif col_type == "date":
+                datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=f"Type a {col_type} to filter {col!r}.") from exc
         ident = _qi(col)
         if op == "contains":
             clauses.append(f"CAST({ident} AS VARCHAR) ILIKE ?")
@@ -598,7 +640,14 @@ def _excel_to_csv(src_path: str) -> str:
     try:
         # sheet_name=0 -> first sheet. Engine is chosen from the file extension
         # (openpyxl for .xlsx, xlrd for legacy .xls).
-        df = pd.read_excel(src_path, sheet_name=0)
+        top = pd.read_excel(src_path, sheet_name=0, header=None, nrows=tidy.HEAD_ROWS, dtype=str)
+        first = tidy.header_index(top.fillna("").values.tolist())
+        # dtype=object keeps text as text: "0987654321" must not become a number.
+        df = pd.read_excel(src_path, sheet_name=0, header=first, dtype=object)
+        midnight = datetime.min.time()
+        for i in range(df.shape[1]):
+            df.isetitem(i, df.iloc[:, i].map(
+                lambda v: v.date() if isinstance(v, datetime) and not pd.isna(v) and v.time() == midnight else v))
     except Exception as exc:  # noqa: BLE001 - any read failure -> friendly 400
         raise HTTPException(
             status_code=400,
@@ -1334,7 +1383,7 @@ def dataset_chart(
     if chart_type == "category_counts":
         sql = (
             f"SELECT CAST({col} AS VARCHAR) AS label, COUNT(*) AS count "
-            f"FROM {tbl}{where} GROUP BY label ORDER BY count DESC LIMIT {CATEGORY_TOP_N}"
+            f"FROM {tbl}{where} GROUP BY 1 ORDER BY 2 DESC LIMIT {CATEGORY_TOP_N}"
         )
         data = [{"label": lbl, "count": int(cnt)} for lbl, cnt in cur.execute(sql, params).fetchall()]
         return {"chart_type": chart_type, "column": column, "data": data}
@@ -1372,7 +1421,7 @@ def dataset_chart(
             key_expr = f"COALESCE(CAST({scol} AS VARCHAR), '(blank)')"
             top = cur.execute(
                 f"SELECT {key_expr} AS k, COUNT(*) c FROM {tbl}{where} "
-                f"GROUP BY k ORDER BY c DESC LIMIT {SPLIT_SERIES_TOP_N}", params
+                f"GROUP BY 1 ORDER BY 2 DESC LIMIT {SPLIT_SERIES_TOP_N}", params
             ).fetchall()
             keys = [k for k, _ in top]
             if not keys:
@@ -1383,7 +1432,7 @@ def dataset_chart(
             sql = (
                 f"SELECT date_trunc('{chosen}', {col}) AS bucket, {key_expr} AS k, {agg_expr} AS value "
                 f"FROM {tbl}{_augment_where(where, f'{key_expr} IN ({placeholders})')} "
-                f"GROUP BY bucket, k ORDER BY bucket"
+                f"GROUP BY 1, 2 ORDER BY 1"
             )
             rows = cur.execute(sql, [*params, *keys]).fetchall()
             buckets: list[Any] = []
@@ -1405,7 +1454,7 @@ def dataset_chart(
 
         sql = (
             f"SELECT date_trunc('{chosen}', {col}) AS bucket, {agg_expr} AS value "
-            f"FROM {tbl}{where} GROUP BY bucket ORDER BY bucket"
+            f"FROM {tbl}{where} GROUP BY 1 ORDER BY 1"
         )
         data = [
             {"time": _jsonable(bucket), "value": round(float(v), 4) if v is not None else None}
@@ -1423,7 +1472,8 @@ def dataset_chart(
         if n == 0 or lo is None:
             return {"chart_type": chart_type, "column": column, "data": []}
         lo, hi = float(lo), float(hi)
-        if hi <= lo:
+        # Also when they are too close, or too far apart, to tell bins apart.
+        if not 0 < (hi - lo) / HISTOGRAM_BINS < float("inf") or lo + (hi - lo) / HISTOGRAM_BINS == lo:
             return {"chart_type": chart_type, "column": column,
                     "data": [{"label": _fmt_num(lo), "bin_start": lo, "bin_end": lo, "count": int(n)}]}
         bins = HISTOGRAM_BINS
@@ -1431,9 +1481,9 @@ def dataset_chart(
         # Bucket each value; clamp the max into the last bin. lo/hi/width are
         # server-computed floats, safe to inline.
         sql = (
-            f"SELECT LEAST({bins - 1}, CAST(FLOOR(({col} - {lo}) / {width}) AS INTEGER)) AS b, "
+            f"SELECT LEAST({bins - 1}, CAST(FLOOR((CAST({col} AS DOUBLE) - {lo}) / {width}) AS INTEGER)) AS b, "
             f"COUNT(*) AS count FROM {tbl}{_augment_where(where, f'{col} IS NOT NULL')} "
-            f"GROUP BY b ORDER BY b"
+            f"GROUP BY 1 ORDER BY 1"
         )
         counts = {int(b): int(c) for b, c in cur.execute(sql, params).fetchall()}
         data = []
@@ -1519,7 +1569,7 @@ def dataset_compare(
             chosen_interval = _pick_interval(span, interval, _has_times(cur, ds, date_column))
             sql = (
                 f"SELECT date_trunc('{chosen_interval}', {date_ident}) AS bucket, "
-                f"{metric_expr} AS value FROM {tbl}{where} GROUP BY bucket ORDER BY bucket"
+                f"{metric_expr} AS value FROM {tbl}{where} GROUP BY 1 ORDER BY 1"
             )
             series = [
                 {"label": _jsonable(bucket), "value": _metric_value(value, agg)}
@@ -1533,7 +1583,7 @@ def dataset_compare(
         dim = _qi(dimension_column)
         sql = (
             f"SELECT CAST({dim} AS VARCHAR) AS label, {metric_expr} AS metric_value "
-            f"FROM {tbl}{where} GROUP BY label ORDER BY ABS(metric_value) DESC LIMIT 30"
+            f"FROM {tbl}{where} GROUP BY 1 ORDER BY ABS(metric_value) DESC LIMIT 30"
         )
         drivers = [
             {"label": str(label) if label is not None else "Blank", "value": _metric_value(value, agg)}

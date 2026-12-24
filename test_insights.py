@@ -1488,3 +1488,96 @@ def test_excel_that_unpacks_huge_is_refused(monkeypatch):
     assert send().status_code == 200
     monkeypatch.setattr(main, "MAX_EXCEL_UNPACKED_BYTES", 100)
     assert send().status_code == 413
+
+
+def _headlines(rows):
+    return client.get(f"/datasets/{_paste(chr(10).join(rows))}/insights").json()["key_takeaways"]
+
+
+def test_one_strong_finding_is_still_shown():
+    rows = ["city,amount"] + [f"{['Kolkata', 'Delhi'][i % 2]},{9000 if i == 20 else 100 + i % 7 * 10}"
+                              for i in range(60)]
+    heads = _headlines(rows)
+    assert len(heads) == 1 and "9,000" in heads[0]["text"]
+
+
+def test_whole_rupee_amounts_are_not_taken_for_ids():
+    amounts = [200 + i * 37 % 501 for i in range(60)]
+    amounts[9] = 99000
+    assert len(set(amounts)) == 60, "every amount differs, as in a real short file"
+    assert any("99,000" in h["text"] for h in _headlines(["Amount"] + [str(a) for a in amounts]))
+    assert not any("99,000" in h["text"] for h in _headlines(["Bill no"] + [str(a) for a in amounts]))
+
+
+def _load(text, name="f.csv"):
+    r = client.post("/datasets", files={"file": (name, text if isinstance(text, bytes) else text.encode())})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    rows = client.get(f"/datasets/{d['dataset_id']}/query", params={"page_size": 50}).json()["data"]
+    return d, {c["name"]: c["type"] for c in d["columns"]}, rows
+
+
+def test_shop_amounts_become_numbers():
+    d, types, rows = _load('Item,Amount,Due,Code\nTea,"₹1,25,000",Rs. 50.50,007\nCake,₹80,(Rs. 20),012\nBun,"1,500/-",-₹5,100\n')
+    assert types == {"Item": "text", "Amount": "number", "Due": "number", "Code": "text"}
+    assert [r["Amount"] for r in rows] == [125000, 80, 1500]
+    assert [r["Due"] for r in rows] == [50.5, -20, -5]
+    assert rows[0]["Code"] == "007"
+    _, types, _ = _load('Name\n"Sen, A"\n"Roy, B"\n')
+    assert types == {"Name": "text"}
+
+
+@pytest.mark.parametrize("written, day", [
+    (["01/11/26", "02/11/26"], "2026-11-01"), (["11/01/26", "11/28/26"], "2026-11-01"),
+    (["1 Nov 2026", "28 Nov 2026"], "2026-11-01"), (["01-Nov-26", "02-Nov-26"], "2026-11-01"),
+    (["01/11/2026", "02/11/2026"], "2026-11-01")])
+def test_dates_are_read_day_first_with_the_right_year(written, day):
+    _, types, rows = _load("When,n\n" + "\n".join(f"{w},{i}" for i, w in enumerate(written)))
+    assert types["When"] == "date" and rows[0]["When"][:10] == day
+
+
+def test_title_and_total_rows_are_left_out_and_said():
+    body = "\n".join(f"2026-11-{d:02d},Tea,{d}" for d in range(1, 21))
+    d, types, rows = _load(f"My Shop,,\n,,\nDate,Item,Amount\n{body}\n,,\nTotal,,210\n")
+    assert types == {"Date": "date", "Item": "text", "Amount": "number"} and d["row_count"] == 20
+    assert d["notes"] == ["Skipped 2 lines above the headings", "Left out 1 total row at the end"]
+    d, _, _ = _load(f"Date,Item,Amount\n{body}\n2026-11-21,Total,99\n")
+    assert d["row_count"] == 21 and d["notes"] == [], "a full row is data, whatever the item is called"
+
+
+def test_excel_keeps_phone_zeros_and_skips_the_title():
+    import io
+    import pandas as pd
+    buf = io.BytesIO()
+    pd.DataFrame([["My shop", None, None], ["Date", "Phone", "Qty"]]
+                 + [[datetime(2026, 11, d), "0987654321", d] for d in range(1, 9)]).to_excel(buf, index=False, header=False)
+    d, types, rows = _load(buf.getvalue(), "f.xlsx")
+    assert types == {"Date": "date", "Phone": "text", "Qty": "number"} and d["row_count"] == 8
+    assert rows[0]["Phone"] == "0987654321" and rows[0]["Date"][:10] == "2026-11-01"
+
+
+def test_old_windows_and_utf16_files_open():
+    for raw in ("Name,n\nCafé,1\nTea,2\n".encode("cp1252"), "Name,n\nCafé,1\nTea,2\n".encode("utf-16")):
+        d, _, rows = _load(raw)
+        assert rows[0] == {**rows[0], "Name": "Café", "n": 1} and d["row_count"] == 2
+
+
+def test_columns_with_awkward_names_and_values_still_chart():
+    body = "\n".join(f"2026-11-{1 + i % 28:02d},{i % 5},{'pq'[i % 2]},{['nan', 'inf', '1.5'][i % 3]},{i % 24:02d}:15:00" for i in range(60))
+    for names in ("b,label,c,t", "bucket,count,lab,k", "value,d,m,label"):
+        d, types, _ = _load(f"when,{names}\n{body}\n")
+        i = d["dataset_id"]
+        for name, kind in types.items():
+            chart = {"number": "numeric_histogram", "date": "time_series", "text": "category_counts"}[kind]
+            r = client.get(f"/datasets/{i}/chart", params={"chart_type": chart, "column": name})
+            assert r.status_code == 200 and r.json()["data"], (names, name)
+        found = client.get(f"/datasets/{i}/insights").json()["insights"]
+        assert not [f["id"] for f in found if f["id"].endswith("_unavailable")]
+
+
+def test_bad_filter_value_is_explained():
+    d, _, _ = _load("when,n\n2026-11-01,1\n2026-11-02,2\n")
+    for col, kind in (("n", "number"), ("when", "date")):
+        r = client.get(f"/datasets/{d['dataset_id']}/query",
+                       params={"filters": f'[{{"col":"{col}","op":"gte","value":"abc"}}]'})
+        assert r.status_code == 400 and kind in r.json()["detail"]
