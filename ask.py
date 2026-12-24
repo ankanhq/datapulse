@@ -31,7 +31,7 @@ _PLACE = re.compile(r"shop|store|branch|city|region|country|state|place|location
 _THING = re.compile(r"item|product|dish|menu|sku|service|article|artikel|goods|model|title", re.I)
 
 # Words that carry no meaning of their own here. Anything else left over is reported.
-_STOP = set("""a about actually all am an and any anything are as at be been being best but by can come comes could did
+_STOP = set("""up down a about actually all am an and any anything are as at be been being best but by can come comes could did
 do does done each every file for from generally get gets give go goes going got had has have how i if in into is it its
 just kind like made make makes many me mine more most much my need no not now of off on one ones only or other our out
 overall over per please really same see seem sheet show so some such tell than that the their them then there these they
@@ -460,6 +460,11 @@ def _answer(file: _File, question: str) -> dict[str, Any]:
     expr = "COUNT(*)" if how == "count" else f"{'AVG' if how == 'avg' else 'SUM'}({_qi(by_sum)})"
     measure = "Rows" if how == "count" else f"{word.strip().capitalize()} {label}"
     amount = lambda v: _fmt(round(float(v), 2))  # noqa: E731
+    if how != "count" and matched >= 20 and not note and not lowest and unit != "weekday" and not one_sale:
+        # One slip of the finger (450 for 4.50) can turn an answer round, so say so.
+        top, whole = run(f"SELECT MAX({_qi(by_sum)}), SUM(ABS({_qi(by_sum)})) {src}")[0]
+        if top and whole and top / whole >= 0.15:
+            note = f"One row alone has {amount(top)}, which changes this a lot. Check that it is right."
 
     if by_period or unit or trend:
         return _over_time(file, run, src, d, expr, how, measure, scope, spans if by_period else [], unit, trend, highest, lowest, done, amount, matched)
@@ -504,6 +509,7 @@ def _answer(file: _File, question: str) -> dict[str, Any]:
             if tied == 1 and file.things and file.things not in picked:
                 name = file.cur.execute(f"SELECT TRIM({_qi(file.things)}) FROM {_qi(file.table)} WHERE rowid = ?", [found[0]]).fetchone()[0]
             whose = f", in {_fmt(tied)} rows" if tied > 1 else f", for {name}" if name else ""
+            note = None if note and note.startswith("One row") else note
             return done(kind="rows", row_ids=found, columns=[rank], reading=f"Rows with the {'lowest' if lowest else 'highest'} {_plain(rank)}{scope}",
                         answer=f"The {'lowest' if lowest else 'highest'} {_plain(rank)} is {amount(v)}{whose}.")
         return done(kind="rows", row_ids=found, columns=[by_sum] if bounds else [*picked], reading=f"Rows{scope}",
@@ -524,6 +530,7 @@ def _answer(file: _File, question: str) -> dict[str, Any]:
 
 def _over_time(file, run, src, d, expr, how, measure, scope, spans, unit, trend, highest, lowest, done, amount, matched) -> dict[str, Any]:
     """Answers with time along one side: months, weeks, days, weekdays or named periods."""
+    said = (lambda v: f"{amount(v)} {'row' if float(v) == 1 else 'rows'}") if how == "count" else amount
     if spans:
         items = []
         for a, b, words in sorted(spans):
@@ -532,7 +539,7 @@ def _over_time(file, run, src, d, expr, how, measure, scope, spans, unit, trend,
         a, b = items[0], items[-1]
         diff = b["value"] - a["value"]
         change = f" ({_pct(100 * diff / a['value']):+d}%)" if a["value"] else ""
-        text = (f"{b['label']} is {'higher' if diff > 0 else 'lower'}: {amount(b['value'])}, against {amount(a['value'])} in {a['label']}{change}."
+        text = (f"{b['label']} is {'higher' if diff > 0 else 'lower'}: {said(b['value'])}, against {amount(a['value'])} in {a['label']}{change}."
                 if diff else f"They are the same: {amount(b['value'])}.")
         if max(x[1] for x in spans) > file.span[1] + timedelta(1) and diff < 0:
             text += f" The file stops on {_day(file.span[1])}, so the later one isn't complete."
@@ -548,10 +555,10 @@ def _over_time(file, run, src, d, expr, how, measure, scope, spans, unit, trend,
         best = (min if lowest else max)(rows, key=lambda r: r[1])
         other = (max if lowest else min)(rows, key=lambda r: r[1])
         what = measure if how == "avg" else f"{measure} on a usual day"
-        text = f"{DAYS[best[0] - 1].title()} is the {'lowest' if lowest else 'highest'}: {amount(best[1])}{'' if how == 'avg' else ' on a usual ' + DAYS[best[0] - 1].title()}."
+        text = f"{DAYS[best[0] - 1].title()} is the {'lowest' if lowest else 'highest'}: {said(best[1])}{'' if how == 'avg' else ' on a usual ' + DAYS[best[0] - 1].title()}."
         if len(rows) > 1:
             text += f" The {'highest' if lowest else 'lowest'} is {DAYS[other[0] - 1].title()} with {amount(other[1])}."
-        return done(kind="bars", answer=text, reading=f"{what}, for each day of the week{scope}", measure=what, keep=True,
+        return done(kind="bars", answer=text, reading=f"{what}, for each day of the week{scope}", measure=what, keep=True, unit="weekday",
                     mark=DAYS[best[0] - 1].title(), items=[{"label": DAYS[r[0] - 1].title(), "value": round(float(r[1]), 2)} for r in rows])
 
     lo, hi = run(f"SELECT MIN({d}), MAX({d}) {src}")[0]
@@ -563,10 +570,10 @@ def _over_time(file, run, src, d, expr, how, measure, scope, spans, unit, trend,
     named = {"day": lambda k: _day(k), "week": lambda k: f"Week of {_day(k)}", "month": lambda k: f"{MONTHS[k.month - 1].title()} {k.year}",
              "year": lambda k: str(k.year)}[unit]
     items = [{"label": named(k), "at": k.isoformat(), "value": round(float(v), 2)} for k, v in rows]
-    base = {"kind": "line" if len(items) > 2 else "bars", "reading": f"{measure} for each {unit}{scope}", "measure": measure, "items": items[-400:], "keep": True}
+    base = {"kind": "line" if len(items) > 2 else "bars", "reading": f"{measure} for each {unit}{scope}", "measure": measure, "unit": unit, "items": items[-400:], "keep": True}
     if (highest or lowest) and not trend:
         best = (min if lowest else max)(items, key=lambda i: i["value"])
-        return done(**base, mark=best["label"], answer=f"{best['label']} is the {'lowest' if lowest else 'highest'}: {amount(best['value'])}.")
+        return done(**base, mark=best["label"], answer=f"{best['label']} is the {'lowest' if lowest else 'highest'}: {said(best['value'])}.")
     if len(items) < 2 or days < 4:
         return done(**base, answer=f"There is only one {unit} to look at: {items[0]['label']}, with {amount(items[0]['value'])}.")
     # First half of the days against the second. Comparing the first and the last month would
@@ -625,5 +632,5 @@ def ideas(cur, table: str, columns: list[dict], total: int) -> list[dict[str, An
     for question, use in _good_questions(file):
         got = _answer(file, question)
         if got["ok"]:
-            out.append({"question": question, "use": use, "answer": got["answer"]})
+            out.append({"question": question, "use": use, "answer": got["answer"], "note": got["note"] if use in ("trend", "average") else None})
     return out

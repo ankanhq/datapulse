@@ -1787,6 +1787,12 @@ def test_ask_says_when_it_cannot():
     assert client.post(f"/datasets/{ds}/ask", json={"question": "x" * 301}).status_code == 422
 
 
+def test_ask_warns_about_one_huge_row():
+    rows = ["Date,Item,Amount"] + [f"2026-01-{d:02d},Latte,{450 if d == 5 else 4.5}" for d in range(1, 31)]
+    got = _ask(_paste("\n".join(rows)), "is amount going up?")
+    assert "went down" in got["answer"] and got["note"].startswith("One row alone has 450")
+
+
 def test_ask_never_breaks_on_odd_words():
     ds = _shop_file()
     for question in ("'; DROP TABLE x; --", "%%%", "\"Shop\"", "top 0 items", "over over 5", "amount under 0", "((((", "🙂 best 🙂", "1 may 9999"):
@@ -1800,3 +1806,4 @@ def test_good_questions_all_have_answers():
         assert ideas
         for idea in ideas:
             assert _ask(ds, idea["question"])["answer"] == idea["answer"]
+            assert "didn't use" not in (idea["note"] or "")
