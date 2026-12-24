@@ -144,6 +144,11 @@ def _fmt(x: Any) -> str:
     return f"{v:,.4f}".rstrip("0").rstrip(".")   # < 1: keep more precision
 
 
+def _plain(column: Any) -> str:
+    """A column name as a person would say it: "product_line" -> "product line"."""
+    return " ".join(str(column).replace("_", " ").split())
+
+
 def _multiple_phrase(pct: float) -> str:
     """A big percentage lead/change (meant for >200%) as a human multiple.
 
@@ -299,63 +304,63 @@ _WHY_TEMPLATES: dict[str, dict[str, str]] = {
     "executive_summary": {
         "student": "It tells you how big the dataset is and what kind of columns you're working with before you dig in.",
         "analyst": "Knowing the shape, types and date span up front prevents mis-scoped analysis later.",
-        "founder": "This is the size and coverage of the data behind any decision you make from it.",
+        "founder": "This is how much data is behind any decision you make from this file.",
         "manager": "A quick read on scope and coverage so you know how much weight this dataset can bear.",
         "researcher": "Establishes n, variable types and the observation window that bound every downstream claim.",
     },
     "missing_data": {
         "student": "Missing values can quietly skew averages and charts, so it's good to know where the gaps are.",
         "analyst": "Columns with heavy nulls bias aggregates and correlations; treat their metrics with caution.",
-        "founder": "Gaps here mean any metric built on these fields is only partly backed by real data.",
-        "manager": "Decisions leaning on these columns rest on incomplete data — worth flagging to the team.",
+        "founder": "Any total or average from these columns leaves the blank rows out.",
+        "manager": "Decisions leaning on these columns rest on incomplete data. Tell the team.",
         "researcher": "Missingness threatens validity; the null rate below indicates where imputation or exclusion is needed.",
     },
     "correlation": {
-        "student": "When two numbers move together, one might help predict the other — but it isn't proof one causes the other.",
+        "student": "When two numbers move together, one might help predict the other. It isn't proof that one causes the other.",
         "analyst": "A strong pairwise relationship is a modelling lead and a redundancy check, not evidence of causation.",
-        "founder": "These two metrics tend to move together, which can hint at a lever worth testing.",
+        "founder": "If one of these numbers really pushes the other, changing it could help. Test it on a small scale first.",
         "manager": "A relationship worth probing before you act on either metric in isolation.",
         "researcher": "Report r with n; association is not causation and may reflect a confound.",
     },
     "anomalies": {
         "student": "A few unusual rows can pull the average around; it's worth checking if they're real or typos.",
-        "analyst": "Outliers distort means and variance — decide to keep, cap or investigate before aggregating.",
-        "founder": "These extreme rows could be your best customers, fraud, or data errors — each needs a different response.",
+        "analyst": "Outliers distort the mean and variance. Keep, cap or investigate them before you add things up.",
+        "founder": "A row like this can be a great sale, a typing mistake or something wrong. Check it before you use the total.",
         "manager": "Exceptions here can dominate totals; confirm whether they're signal or noise before reporting.",
         "researcher": "Flagged points exceed the IQR fence; assess whether they are errors or genuine tail observations.",
     },
     "concentration": {
         "student": "One group makes up a big slice of the data, so overall numbers mostly reflect that group.",
         "analyst": "High concentration means aggregate metrics are effectively driven by one segment.",
-        "founder": "A big share of everything comes from one group — concentration risk and opportunity in one.",
+        "founder": "This is your biggest group, so a change there moves your totals the most.",
         "manager": "The headline numbers largely describe this dominant group, not the long tail.",
         "researcher": "Class imbalance of this magnitude will bias any model or mean toward the majority group.",
     },
     "trend": {
         "student": "The values are generally going up or down over time, not staying flat.",
         "analyst": "A directional trend over the date column shapes forecasting and seasonality checks.",
-        "founder": "The direction of travel over time — the momentum behind this metric.",
+        "founder": "This shows whether things are picking up or slowing down.",
         "manager": "Whether things are improving or sliding over the period covered.",
         "researcher": "Linear trend estimate over time; inspect residuals and R^2 before extrapolating.",
     },
     "time_pattern": {
         "student": "Knowing which day is busiest helps you plan around the rush.",
         "analyst": "A weekly cycle this strong should be modelled (or removed) before reading any trend.",
-        "founder": "Your activity has a rhythm — the day it peaks is where staffing and pushes pay off.",
+        "founder": "Knowing the busy day helps you plan staff, stock and offers.",
         "manager": "The workload isn't even across the week; resourcing should follow the peak.",
         "researcher": "A day-of-week effect of this size confounds level comparisons; control for it.",
     },
     "what_changed": {
         "student": "Comparing the earlier half to the later half shows which group changed the most.",
         "analyst": "First-vs-second-half deltas isolate the segments driving the overall movement.",
-        "founder": "What moved the needle between the earlier and later period — where growth or decline came from.",
+        "founder": "This shows where the growth or the drop came from.",
         "manager": "The segments responsible for most of the change across the period.",
         "researcher": "Period-split contrast identifies the largest between-period shifts by group.",
     },
     "data_quality": {
         "student": "Duplicate or missing rows can make things look bigger or cleaner than they are.",
-        "analyst": "Duplicates inflate counts and missingness biases aggregates — quantify both before trusting totals.",
-        "founder": "Rough edges in the data that could distort any number you quote from it.",
+        "analyst": "Duplicates inflate counts and missingness biases aggregates. Measure both before you trust a total.",
+        "founder": "Problems like these can make your totals wrong.",
         "manager": "Data hygiene issues that could undermine confidence in the figures.",
         "researcher": "Duplication and missingness are threats to data integrity that must be reported with n.",
     },
@@ -529,10 +534,9 @@ def _compute(con, table, columns, where, params, mode, numeric, dates, texts, al
             "row_count": total,
             "threshold": SMALL_SAMPLE,
             "message": (
-                f"Only {total} rows after filters — below {SMALL_SAMPLE}; treat every "
-                "finding as directional, not conclusive."
+                f"Only {total} {'row' if total == 1 else 'rows'} to look at, so take every finding as a hint, not proof."
                 if small_sample else
-                f"{total} rows is enough for basic statistics."
+                f"{total} rows is enough to look for patterns."
             ),
         },
     }
@@ -632,18 +636,15 @@ def _compute(con, table, columns, where, params, mode, numeric, dates, texts, al
         else:
             insights.append(_insight(
                 id="top_insights_none",
-                title="No strong patterns found in these columns. Here's what we checked.",
+                title="Nothing strong stood out",
                 category="top_insights",
-                explanation="No finding cleared the trust bar to headline here. The checks we "
-                            "ran — completeness, concentration, trends, correlations, anomalies "
-                            "and period-over-period change — appear in their own sections below, "
-                            "each with its confidence and trust score, so nothing is overstated.",
-                why_it_matters="Promoting weak or low-evidence findings as headlines would claim "
-                               "more than the data supports.",
+                explanation="Rowmira looked for blanks, big groups, changes over time, numbers that "
+                            "move together and odd values. Nothing was strong enough to put at the top. "
+                            "Each check is listed below.",
+                why_it_matters="Calling a weak pattern a finding would be misleading.",
                 confidence=0.0, trust_score=0, is_limitation=True,
                 evidence_columns=all_names,
-                what_to_check_next="Add more rows, cleaner columns, or a clear date/segment to "
-                                   "strengthen the analysis.",
+                what_to_check_next="Try a file with more rows, or with a column of dates.",
                 notability=0.0,
             ))
     except Exception as exc:  # noqa: BLE001
@@ -656,7 +657,7 @@ def _compute(con, table, columns, where, params, mode, numeric, dates, texts, al
         follow_ups = _follow_ups(findings, data_quality, dates, numeric, texts)
     except Exception as exc:  # noqa: BLE001
         log.warning("insights: follow-ups failed: %r", exc)
-        follow_ups = ["What question are you hoping this dataset can answer?"]
+        follow_ups = ["What do you want this file to tell you?"]
 
     return {
         "summary": summary,
@@ -672,9 +673,9 @@ def _exec_card(cur, table, where, params, mode, total, all_names, numeric, dates
     """The descriptive executive-summary card (effect/consistency = 1)."""
     exec_rows = _rowids(cur, table, where, params, limit=5)
     return _insight(
-        id="executive_summary", title="What this dataset is", category="executive_summary",
+        id="executive_summary", title="What is in this file", category="executive_summary",
         explanation=_LEAD_IN[mode] + (
-            f"This dataset has {_fmt(total)} rows and {_fmt(len(all_names))} columns "
+            f"This file has {_fmt(total)} rows and {_fmt(len(all_names))} columns "
             f"({_fmt(len(numeric))} numeric, {_fmt(len(dates))} date, {_fmt(len(texts))} text)."
             + (f" It spans {facts_exec['date_span']}." if facts_exec.get("date_span") else "")
             + ("" if total >= SMALL_SAMPLE else
@@ -689,7 +690,7 @@ def _exec_card(cur, table, where, params, mode, total, all_names, numeric, dates
             "numeric_columns": numeric, "date_columns": dates, "text_columns": texts,
             "date_range": summary["date_range"], "key_numbers": summary["key_numbers"],
         },
-        what_to_check_next="Scan the first rows in the table to sanity-check the columns.",
+        what_to_check_next="Look at the first rows in the table and check that the columns look right.",
         notability=0.0,  # never surfaced as a 'top' finding
     )
 
@@ -823,16 +824,15 @@ def _missing_insights(cur, table, columns, where, params, total, missing_by_colu
         worst = max(missing_by_column.items(), key=lambda kv: kv[1]["missing_fraction"], default=None)
         worst_pct = worst[1]["missing_pct"] if worst else 0.0
         return [_insight(
-            id="missing_data", title="No column is badly incomplete", category="missing_data",
-            explanation=f"Your data is fairly complete — no column has a lot of blanks. "
-                        f"The gappiest one is only {worst_pct}% empty."
+            id="missing_data", title="No column has many blanks", category="missing_data",
+            explanation=("No cell is blank." if not worst_pct else f"The emptiest column is {worst_pct}% blank.")
                         + _tech(mode, f" (flag threshold {int(MISSING_FLAG*100)}%)"),
             why_it_matters=_why("missing_data", mode, {}),
             confidence=_confidence(total, 0.5), trust_score=_trust(total, 0.0, 1.0),
             evidence_columns=list(missing_by_column.keys()),
             supporting_metrics={"threshold_pct": int(MISSING_FLAG * 100),
                                 "missing_pct_by_column": {k: v["missing_pct"] for k, v in missing_by_column.items()}},
-            what_to_check_next="Still confirm that blank cells mean 'unknown' and not 'zero'.",
+            what_to_check_next="Check that a blank cell means unknown and not zero.",
             is_limitation=False, notability=0.0,
         )]
 
@@ -845,15 +845,12 @@ def _missing_insights(cur, table, columns, where, params, total, missing_by_colu
     worst_frac = flagged[worst_col]["missing_fraction"]
     n_flagged = len(flagged)
     col_word, col_verb = ("column", "has") if n_flagged == 1 else ("columns", "have")
-    lead = (f"One column has a lot of blanks" if n_flagged == 1
-            else "Some columns have a lot of blanks")
     return [_insight(
-        id="missing_data", title=f"{_fmt(n_flagged)} {col_word} {col_verb} heavy missing data",
+        id="missing_data", title=f"{_fmt(n_flagged)} {col_word} {col_verb} many blanks",
         category="missing_data",
-        explanation=f"{lead} — {worst_col} is missing "
-                    f"{flagged[worst_col]['missing_pct']}% of its values, so any number "
-                    f"based on {worst_col} is only partly backed by real data."
-                    + ("" if total >= SMALL_SAMPLE else " Sample is small, so treat this as directional.")
+        explanation=f"{_plain(worst_col)} is blank in {flagged[worst_col]['missing_pct']}% of rows, "
+                    f"so any total or average from it leaves those rows out."
+                    + ("" if total >= SMALL_SAMPLE else " There are only a few rows, so be careful with this.")
                     + _tech(mode, f" ({_fmt(n_flagged)} {col_word} over the {int(MISSING_FLAG*100)}% mark)"),
         why_it_matters=_why("missing_data", mode, {}),
         confidence=_confidence(total, min(1.0, worst_frac / MISSING_FLAG)),
@@ -864,7 +861,7 @@ def _missing_insights(cur, table, columns, where, params, total, missing_by_colu
             "flagged": {c: flagged[c]["missing_pct"] for c in flagged},
             "worst_column": worst_col, "worst_missing_pct": flagged[worst_col]["missing_pct"],
         },
-        what_to_check_next=f"Decide whether to impute, drop, or collect more data for {worst_col}.",
+        what_to_check_next=f"Fill in the blanks in {_plain(worst_col)} if you can, or leave it out of your totals.",
         notability=min(1.0, worst_frac) * 0.6,
     )]
 
@@ -898,16 +895,15 @@ def _concentration_insights(cur, table, texts, where, params, total, missing_fra
         if ndistinct <= 1:
             out.append(_insight(
                 id=f"single_value_{name}",
-                title=f"'{name}' has only one value ('{label}')",
+                title=f"{_plain(name)} is always {label}",
                 category="hidden_patterns",
-                explanation=f"Every non-empty row of {name} is '{label}' (1 distinct value), "
-                            "so this column can't segment the data or explain any difference.",
-                why_it_matters="A constant column adds no analytical signal — it can't split, "
-                               "compare or predict anything.",
+                explanation=f"Every row that has a {_plain(name)} says {label}, "
+                            "so this column can't explain any difference.",
+                why_it_matters="A column that never changes has nothing to compare.",
                 confidence=0.0, trust_score=15, is_limitation=True,
                 evidence_columns=[name],
                 supporting_metrics={"column": name, "distinct_values": 1, "only_value": label},
-                what_to_check_next=f"Drop {name} from analysis, or add rows with other values.",
+                what_to_check_next=f"Leave {_plain(name)} out, or add rows with other values.",
                 notability=0.0,
             ))
             continue
@@ -928,17 +924,17 @@ def _concentration_insights(cur, table, texts, where, params, total, missing_fra
             share2 = second_count / total
             if share - share2 < CONCENTRATION_LEAD:
                 continue  # neck and neck: neither group dominates
-            runner_clause = f" — more than the next ('{second}', {share2*100:.0f}%)."
+            runner_clause = f", and {share2*100:.0f}% have {second}."
             runner_metrics = {"runner_up": second, "runner_up_count": second_count,
                               "runner_up_share_pct": round(share2 * 100, 2)}
         out.append(_insight(
-            id=f"concentration_{name}", title=f"'{label}' dominates {name}",
+            id=f"concentration_{name}", title=f"Most common {_plain(name)}: {label}",
             category="hidden_patterns",
-            explanation=f"One group makes up a big share of {name} — '{label}' is "
-                        f"{share*100:.0f}% of all rows ({_fmt(count)} of {_fmt(total)})"
+            explanation=f"{share*100:.0f}% of rows ({_fmt(count)} of {_fmt(total)}) have {label} "
+                        f"as the {_plain(name)}"
                         + runner_clause
-                        + " Your overall numbers mostly describe this group."
-                        + ("" if total >= SMALL_SAMPLE else " With a small sample this may not hold.")
+                        + (" Your totals mostly describe this group." if share > 0.5 else "")
+                        + ("" if total >= SMALL_SAMPLE else " There are only a few rows, so this may change.")
                         + _tech(mode, f" ({ndistinct} distinct values, share {share*100:.1f}%)"),
             why_it_matters=_why("concentration", mode, {"label": label, "col": name}),
             confidence=_confidence(total, share),
@@ -947,7 +943,7 @@ def _concentration_insights(cur, table, texts, where, params, total, missing_fra
             supporting_metrics={"column": name, "dominant_value": label, "count": count,
                                 "total": total, "share_pct": round(share * 100, 2),
                                 **runner_metrics},
-            what_to_check_next=f"Break key metrics down by {name} to separate '{label}' from the rest.",
+            what_to_check_next=f"Look at your totals for each {_plain(name)} on its own.",
             notability=share,
         ))
     return out
@@ -960,10 +956,10 @@ def _concentration_insights(cur, table, texts, where, params, total, missing_fra
 def _trend_insights(cur, table, dates, numeric, where, params, total, missing_frac, mode) -> list[dict]:
     if not dates:
         return [_insight(
-            id="trend", title="No date column for a trend", category="hidden_patterns",
-            explanation="This dataset has no date/time column, so a time trend cannot be computed.",
+            id="trend", title="No dates to follow over time", category="hidden_patterns",
+            explanation="This file has no column of dates, so Rowmira can't show a change over time.",
             why_it_matters=_why("trend", mode, {}), confidence=0.0, trust_score=0,
-            is_limitation=True, what_to_check_next="Add or parse a date column to unlock trend analysis.",
+            is_limitation=True, what_to_check_next="Add a column of dates to see changes over time.",
             notability=0.0,
         )]
     import numpy as np
@@ -978,11 +974,11 @@ def _trend_insights(cur, table, dates, numeric, where, params, total, missing_fr
     ).fetchall()
     if len(rows) < 3:
         return [_insight(
-            id="trend", title="Not enough time points for a trend", category="hidden_patterns",
-            explanation=f"Only {len(rows)} distinct day-buckets in {name}; a trend needs at least 3.",
+            id="trend", title="Too few days for a trend", category="hidden_patterns",
+            explanation=f"The dates cover only {len(rows)} {'day' if len(rows) == 1 else 'days'}. A trend needs at least 3.",
             why_it_matters=_why("trend", mode, {}), confidence=0.0, trust_score=0,
             is_limitation=True, evidence_columns=[name],
-            what_to_check_next="Use a dataset covering more days to assess a trend.",
+            what_to_check_next="Use a file that covers more days.",
             notability=0.0,
         )]
 
@@ -1000,25 +996,17 @@ def _trend_insights(cur, table, dates, numeric, where, params, total, missing_fr
     # trend — say "No clear trend over time" and don't claim a direction.
     slope_disp = round(float(slope), 2)
     trend_clear = (r2 >= STRONG_CORR) and (abs(slope_disp) > 0)
-    # "very consistent"/"fairly consistent"/"rough" from how well the trend holds.
-    steadiness = ("very consistent" if r2 >= 0.8
-                  else "fairly consistent" if r2 >= 0.5 else "rough")
-    # A column literally named "date" reads oddly as "Your date activity is
-    # rising" (sounds like dating), so use a neutral subject for it.
-    subject = "Activity in this data" if name == "date" else f"Your {name} activity"
     if trend_clear:
         direction = "increasing" if slope > 0 else "decreasing"
-        trend_word = "rising" if slope > 0 else "falling"
-        title = f"Row volume is {direction} over time"
-        plain = (f"{subject} is {trend_word} over time — daily records went "
-                 f"from about {_fmt(first_c)} to {_fmt(last_c)}. It's a {steadiness} trend.")
-        next_step = f"Check whether the {direction} trend in {name} is seasonal or a real shift."
+        title = f"{'More' if slope > 0 else 'Fewer'} rows per day over time"
+        plain = (f"The number of rows per day is going {'up' if slope > 0 else 'down'}: "
+                 f"{_fmt(first_c)} on the first day and {_fmt(last_c)} on the last.")
+        next_step = "Check if this happens every year at this time, or if it is new."
     else:
         direction = "flat"
         title = "No clear trend over time"
-        plain = (f"{subject} is roughly flat over time — daily records went "
-                 f"from about {_fmt(first_c)} to {_fmt(last_c)}, with no clear direction.")
-        next_step = f"Look for seasonality or segment-level movement in {name}; the overall line is flat/noisy."
+        plain = "The number of rows per day goes up and down with no clear direction."
+        next_step = "Look at one group at a time. A group can change even when the whole does not."
 
     # evidence: earliest and latest rows in time
     ev_rows = (_rowids(cur, table, where, params, extra_sql=f"{ident} IS NOT NULL",
@@ -1089,7 +1077,7 @@ def _time_pattern_insights(cur, table, dates, texts, where, params, total, missi
         ).fetchone()
         if mrow and mrow[0]:
             peak_month = mrow[0]
-            month_clause = f" Activity peaks in {peak_month}."
+            month_clause = f" The month with the most rows is {peak_month}."
 
     # Optional category x weekday (Part 3): the leading category's own peak day,
     # only if that category is itself clearly skewed toward one weekday.
@@ -1112,7 +1100,7 @@ def _time_pattern_insights(cur, table, dates, texts, where, params, total, missi
             if lwd and n_lab >= SMALL_SAMPLE and lwd[0][0] is not None:
                 lab_wd, lab_wd_c = lwd[0][0], int(lwd[0][1])
                 if lab_wd_c / n_lab >= SKEW * EVEN:
-                    cat_clause = f" '{lab}' peaks on {lab_wd}s."
+                    cat_clause = f" For {lab}, the busiest day is {lab_wd}."
                     cat_metrics = {"category_column": tcol, "leading_category": lab,
                                    "category_peak_weekday": lab_wd}
 
@@ -1125,9 +1113,9 @@ def _time_pattern_insights(cur, table, dates, texts, where, params, total, missi
     # even line, 1 at double an even day). Scored with the shared helpers.
     effect = max(0.0, min(1.0, share * 7.0 - 1.0))
     return [_insight(
-        id="time_pattern", title=f"Busiest on {top_wd}s", category="hidden_patterns",
-        explanation=(f"You're busiest on {top_wd}s — about {share*100:.0f}% of all records, "
-                     f"noticeably above a typical day.")
+        id="time_pattern", title=f"{top_wd} is the busiest day", category="hidden_patterns",
+        explanation=(f"{top_wd} is your busiest day, with {share*100:.0f}% of all rows. "
+                     f"If every day were the same, it would be {EVEN*100:.0f}%.")
                     + month_clause + cat_clause
                     + _tech(mode, f" (even day = {EVEN*100:.0f}%; {top_wd} = {share*100:.1f}%)"),
         why_it_matters=_why("time_pattern", mode, {}),
@@ -1140,7 +1128,7 @@ def _time_pattern_insights(cur, table, dates, texts, where, params, total, missi
                             "weekday_counts": {str(d): int(c) for d, c in wd},
                             "peak_month": peak_month, "dated_rows": n_dated,
                             **cat_metrics},
-        what_to_check_next=f"Check whether the {top_wd} peak is real demand or a data artefact.",
+        what_to_check_next=f"Check that {top_wd} is really busy, and not just the day you enter your data.",
         notability=effect * 0.7,
     )]
 
@@ -1152,11 +1140,11 @@ def _time_pattern_insights(cur, table, dates, texts, where, params, total, missi
 def _correlation_insights(cur, table, numeric, where, params, missing_frac, mode) -> list[dict]:
     if len(numeric) < 2:
         return [_insight(
-            id="correlation", title="Not enough numeric columns to correlate",
+            id="correlation", title="Not enough number columns to compare",
             category="correlations",
-            explanation=f"Correlation needs at least 2 numeric columns; this dataset has {len(numeric)}.",
+            explanation=f"Rowmira needs two columns of numbers to see if they move together. This file has {len(numeric)}.",
             why_it_matters=_why("correlation", mode, {}), confidence=0.0, trust_score=0,
-            is_limitation=True, what_to_check_next="Add numeric columns to explore relationships.",
+            is_limitation=True, what_to_check_next="Add another column of numbers.",
             notability=0.0,
         )]
 
@@ -1174,12 +1162,11 @@ def _correlation_insights(cur, table, numeric, where, params, missing_frac, mode
 
     if not pairs:
         return [_insight(
-            id="correlation", title="No computable correlations", category="correlations",
-            explanation=f"No numeric pair had at least {MIN_CORR_N} rows with both values "
-                        "present (and non-constant), so no correlation could be computed.",
+            id="correlation", title="No number columns to compare", category="correlations",
+            explanation=f"Rowmira needs at least {MIN_CORR_N} rows with both numbers filled in to compare two columns.",
             why_it_matters=_why("correlation", mode, {}), confidence=0.0, trust_score=0,
             is_limitation=True, evidence_columns=numeric,
-            what_to_check_next="Reduce filtering or fill gaps so numeric pairs overlap.",
+            what_to_check_next="Remove some filters, or fill in blanks.",
             notability=0.0,
         )]
 
@@ -1190,11 +1177,11 @@ def _correlation_insights(cur, table, numeric, where, params, missing_frac, mode
     relation, strength = _corr_relation(r)
     ar = abs(r)
     if ar < WEAK_CORR:
-        plain = (f"{a} and {b} don't really move together — knowing one tells you "
+        plain = (f"{_plain(a)} and {_plain(b)} don't move together, so one tells you "
                  f"little about the other.")
     else:
         move = "up too" if r >= 0 else "down"
-        plain = (f"When {a} goes up, {b} usually goes {move}. It's a {strength} "
+        plain = (f"When {_plain(a)} goes up, {_plain(b)} usually goes {move}. It's a {strength} "
                  f"pattern, not proof that one causes the other.")
     ia = _qi(a)
     # evidence: a few lowest-a and highest-a rows (both cols present) to show co-movement
@@ -1204,11 +1191,10 @@ def _correlation_insights(cur, table, numeric, where, params, missing_frac, mode
     others = [{"pair": [pa, pb], "r": round(pr, 4), "n": pn} for pr, pa, pb, pn in pairs[1:4]]
     # For a confident non-relationship the default "these move together" copy would
     # contradict the card — use an honest all-clear framing instead (all modes).
-    why = ("A checked non-relationship is useful too — it stops you from assuming "
-           "one of these metrics drives the other."
+    why = ("Good to know, so you don't assume that one of these pushes the other."
            if ar < WEAK_CORR else _why("correlation", mode, {}))
     return [_insight(
-        id="correlation_top", title=f"{a} and {b} are {relation}",
+        id="correlation_top", title=f"{_plain(a)} and {_plain(b)} are {relation}",
         category="correlations",
         explanation=plain + _tech(mode, f" (r={r:+.2f}, r²={r*r:.2f}, n={n:,})"),
         why_it_matters=why,
@@ -1221,7 +1207,7 @@ def _correlation_insights(cur, table, numeric, where, params, missing_frac, mode
                             # claim — scores stay effect-scaled, but this flag lets the UI
                             # present the card neutrally instead of in warning red.
                             **({"all_clear": True} if ar < WEAK_CORR else {})},
-        what_to_check_next=f"Plot {a} vs {b} and check whether a third variable explains the link.",
+        what_to_check_next="Check if something else explains both, like the season or an offer.",
         notability=ar,
     )]
 
@@ -1235,12 +1221,12 @@ def _anomaly_insights(cur, table, numeric, where, params, total, missing_frac, m
         return []
     if total < MIN_OUTLIER_N:
         return [_insight(
-            id="anomalies", title="Sample too small for outlier detection",
+            id="anomalies", title="Too few rows to find odd values",
             category="anomalies",
-            explanation=f"Outlier detection needs at least {_fmt(MIN_OUTLIER_N)} rows; only "
-                        f"{_fmt(total)} are in scope, so any 'outlier' would be unreliable.",
+            explanation=f"Rowmira needs at least {_fmt(MIN_OUTLIER_N)} rows to say which values are odd. "
+                        f"There {'is' if total == 1 else 'are'} only {_fmt(total)} here.",
             why_it_matters=_why("anomalies", mode, {}), confidence=0.0, trust_score=0,
-            is_limitation=True, what_to_check_next="Gather more rows before flagging outliers.",
+            is_limitation=True, what_to_check_next="Try again with more rows.",
             notability=0.0,
         )]
 
@@ -1270,16 +1256,15 @@ def _anomaly_insights(cur, table, numeric, where, params, total, missing_frac, m
 
     if not candidates:
         return [_insight(
-            id="anomalies", title="No IQR outliers found", category="anomalies",
-            explanation="Your numbers are well-behaved — no value stands out as an extreme "
-                        "compared with the rest of its column."
+            id="anomalies", title="No odd values found", category="anomalies",
+            explanation="No number is far away from the rest of its column."
                         + _tech(mode, f" (checked {_fmt(len(numeric))} numeric "
                                       f"{'column' if len(numeric) == 1 else 'columns'})"),
             why_it_matters=_why("anomalies", mode, {}),
             confidence=_confidence(total, 0.5), trust_score=_trust(total, 0.0, 1.0),
             evidence_columns=numeric,
             supporting_metrics={"method": "IQR (1.5×) fence", "columns_checked": numeric},
-            what_to_check_next="If you expected extremes, verify the column parsed as numeric.",
+            what_to_check_next="If you expected one, check that the column was read as numbers.",
             notability=0.0,
         )]
 
@@ -1304,27 +1289,13 @@ def _anomaly_insights(cur, table, numeric, where, params, total, missing_frac, m
         rare_but_real = trust >= 80
         n_out = c["n_out"]
         single = n_out == 1
-        row_word = "row" if single else "rows"
         lo_str, hi_str = _fmt(c["q1"]), _fmt(c["q3"])
         if single:
-            # One value: state it directly and say which side it sits on — never
-            # "they range X–X".
-            above = float(mn_out) >= c["hi"]
-            side = "above" if above else "below"
-            if rare_but_real:
-                explanation = (f"One value is clearly far outside the normal range — "
-                               f"{_fmt(mn_out)}, while most sit between {lo_str} and {hi_str}.")
-            else:
-                explanation = (f"One value of {_fmt(mn_out)} stands far {side} the rest, "
-                               f"most of which sit between {lo_str} and {hi_str}.")
+            explanation = (f"One {_plain(name)} value is {_fmt(mn_out)}, while most are "
+                           f"between {lo_str} and {hi_str}.")
         else:
-            range_str = f"{_fmt(mn_out)} to {_fmt(mx_out)}"
-            if rare_but_real:
-                explanation = (f"{_fmt(n_out)} values are clearly far outside the normal range — "
-                               f"they range {range_str}, while most sit between {lo_str} and {hi_str}.")
-            else:
-                explanation = (f"{_fmt(n_out)} values in {name} stand out far from the rest — "
-                               f"they range {range_str}, while most sit between {lo_str} and {hi_str}.")
+            explanation = (f"{_fmt(n_out)} {_plain(name)} values are far from the rest: "
+                           f"{_fmt(mn_out)} to {_fmt(mx_out)}, while most are between {lo_str} and {hi_str}.")
         explanation += _tech(mode, f" ({c['frac']*100:.1f}% fall outside "
                                    f"[{_fmt(c['lo'])}, {_fmt(c['hi'])}])")
         metrics = {"column": name, "method": "IQR 1.5x fence",
@@ -1336,7 +1307,7 @@ def _anomaly_insights(cur, table, numeric, where, params, total, missing_frac, m
         if rare_but_real:
             metrics["rare_but_real"] = True
         out.append(_insight(
-            id=f"anomaly_{name}", title=f"{_fmt(n_out)} outlier {row_word} in {name}",
+            id=f"anomaly_{name}", title=f"{_fmt(n_out)} odd {'value' if single else 'values'} in {_plain(name)}",
             category="anomalies",
             explanation=explanation,
             why_it_matters=_why("anomalies", mode, {}),
@@ -1344,7 +1315,7 @@ def _anomaly_insights(cur, table, numeric, where, params, total, missing_frac, m
             trust_score=trust,
             evidence_rows=ev_rows, evidence_columns=[name],
             supporting_metrics=metrics,
-            what_to_check_next=f"Open the {_fmt(n_out)} flagged {name} {row_word} and decide keep/cap/fix.",
+            what_to_check_next=f"Open {'this row' if single else 'these rows'} and check {'it' if single else 'them'}. Fix a mistake, keep a real one.",
             notability=effect * 0.9,
         ))
     return out
@@ -1357,12 +1328,11 @@ def _anomaly_insights(cur, table, numeric, where, params, total, missing_frac, m
 def _what_changed_insights(cur, table, dates, texts, numeric, where, params, missing_frac, mode) -> list[dict]:
     if not dates:
         return [_insight(
-            id="what_changed", title="No date column to compare periods",
+            id="what_changed", title="No dates to compare",
             category="what_changed_most",
-            explanation="Without a date column the data can't be split into an earlier and "
-                        "later half, so period-over-period change can't be computed.",
+            explanation="Rowmira needs a column of dates to compare an earlier part with a later one.",
             why_it_matters=_why("what_changed", mode, {}), confidence=0.0, trust_score=0,
-            is_limitation=True, what_to_check_next="Add a date column to see what changed over time.",
+            is_limitation=True, what_to_check_next="Add a column of dates to see what changed.",
             notability=0.0,
         )]
     date_col = dates[0]
@@ -1377,13 +1347,12 @@ def _what_changed_insights(cur, table, dates, texts, numeric, where, params, mis
     ).fetchone()
     if min_e is None or max_e is None or float(min_e) == float(max_e):
         return [_insight(
-            id="what_changed", title="Date column doesn't span a range",
+            id="what_changed", title="The dates are all the same",
             category="what_changed_most",
-            explanation=f"{date_col} has no usable span (all values equal or null), so an "
-                        "earlier-vs-later comparison isn't possible.",
+            explanation="There is no earlier and later part to compare.",
             why_it_matters=_why("what_changed", mode, {}), confidence=0.0, trust_score=0,
             is_limitation=True, evidence_columns=[date_col],
-            what_to_check_next="Use a dataset whose dates cover a real time range.",
+            what_to_check_next="Use a file whose dates cover some time.",
             notability=0.0,
         )]
 
@@ -1441,17 +1410,17 @@ def _what_changed_insights(cur, table, dates, texts, numeric, where, params, mis
                 # Over 200%, a raw "%" reads worse than a multiple ("almost 6×").
                 lead_txt = (f"{_multiple_phrase(lead_pct)} ahead" if lead_pct > 200
                             else f"{lead_pct:.0f}% ahead")
-                lead_clause = f" It's now the top {dim}, {lead_txt} of '{second_label}'."
+                lead_clause = f" It has the most rows of any {_plain(dim)}, {lead_txt} of {second_label}."
                 lead_metrics = {"leader_total": leader_total, "second_total": second_total,
                                 "second_label": second_label, "lead_pct": round(lead_pct, 2)}
             # A change over 200% likewise reads better as a multiple.
             change_txt = (f"{_multiple_phrase(pct)} more" if pct > 200 else f"{pct:+.0f}%")
             return [_insight(
-                id="what_changed", title=f"'{top['label']}' changed most in {dim}",
+                id="what_changed", title=f"{top['label']} changed the most",
                 category="what_changed_most",
-                explanation=f"'{top['label']}' is the biggest mover in {dim} — it went from "
-                            f"{_fmt(top['first_half'])} to {_fmt(top['second_half'])} ({change_txt}), the "
-                            f"largest change of any {dim}."
+                explanation=f"{top['label']} changed the most of any {_plain(dim)}: "
+                            f"{_fmt(top['first_half'])} rows in the first half of the dates and "
+                            f"{_fmt(top['second_half'])} in the second ({change_txt})."
                             + lead_clause
                             + _tech(mode, f" ({top['delta']:+,} rows between the two halves)"),
                 why_it_matters=_why("what_changed", mode, {}),
@@ -1462,7 +1431,7 @@ def _what_changed_insights(cur, table, dates, texts, numeric, where, params, mis
                                     "midpoint": midpoint, "top_movers": movers[:6],
                                     "first_half_rows": n_first, "second_half_rows": n_second,
                                     **lead_metrics},
-                what_to_check_next=f"Investigate what drove '{top['label']}' between the two halves.",
+                what_to_check_next=f"Ask what was different for {top['label']} in the second half.",
                 notability=effect,
             )]
 
@@ -1479,10 +1448,10 @@ def _what_changed_insights(cur, table, dates, texts, numeric, where, params, mis
     vpct = 100 * delta / base
     vol_txt = (f"{_multiple_phrase(vpct)} more" if vpct > 200 else f"{vpct:+.0f}%")
     return [_insight(
-        id="what_changed", title="Overall volume shifted between halves",
+        id="what_changed", title=f"{'More' if delta > 0 else 'Fewer' if delta < 0 else 'As many'} rows in the second half",
         category="what_changed_most",
-        explanation=f"You have {'more' if delta > 0 else 'less'} data in the later half — "
-                    f"records went from {_fmt(n_first)} to {_fmt(n_second)}, {vol_txt}."
+        explanation=f"There are {_fmt(n_first)} rows in the first half of the dates and "
+                    f"{_fmt(n_second)} in the second ({vol_txt})."
                     + _tech(mode, f" ({delta:+,} rows between halves)"),
         why_it_matters=_why("what_changed", mode, {}),
         confidence=_confidence(n_first + n_second, effect),
@@ -1490,7 +1459,7 @@ def _what_changed_insights(cur, table, dates, texts, numeric, where, params, mis
         evidence_columns=[date_col],
         supporting_metrics={"date_column": date_col, "midpoint": midpoint,
                             "first_half_rows": n_first, "second_half_rows": n_second, "delta": delta},
-        what_to_check_next="Add a category column to see which segment drove the shift.",
+        what_to_check_next="Add a column of groups, like product or shop, to see where it came from.",
         notability=effect,
     )]
 
@@ -1507,21 +1476,21 @@ def _follow_ups(findings, data_quality, dates, numeric, texts) -> list[str]:
         cat = f["category"]
         m = f["supporting_metrics"]
         if cat == "correlations" and "pair" in m:
-            qs.append(f"Does {m['pair'][0]} actually drive {m['pair'][1]}, or is a third factor at play?")
+            qs.append(f"Does {_plain(m['pair'][0])} really change {_plain(m['pair'][1])}, or does something else change both?")
         elif f["id"].startswith("anomaly_"):
-            qs.append(f"Are the {m.get('outlier_count')} outliers in {m.get('column')} errors or real extremes?")
+            qs.append(f"Are the odd values in {_plain(m.get('column'))} mistakes or real?")
         elif f["id"].startswith("concentration_"):
-            qs.append(f"Why does '{m.get('dominant_value')}' dominate {m.get('column')}?")
+            qs.append(f"Why is {m.get('dominant_value')} the most common {_plain(m.get('column'))}?")
         elif f["id"] == "trend" and m.get("direction") not in (None, "flat"):
-            qs.append(f"Is the {m.get('direction')} trend in {m.get('date_column')} seasonal?")
+            qs.append("Does the number of rows change like this every year?")
         elif f["id"] == "what_changed" and "dimension" in m:
-            qs.append(f"What changed for the top mover in {m.get('dimension')} between the two halves?")
+            qs.append(f"What was different for {m['top_movers'][0]['label']} in the second half?")
         elif f["id"] == "missing_data" and "worst_column" in m:
-            qs.append(f"Why is {m.get('worst_column')} missing so many values?")
+            qs.append(f"Why is {_plain(m.get('worst_column'))} blank so often?")
     if data_quality["duplicate_rows"] > 0:
-        qs.append(f"Should the {data_quality['duplicate_rows']} duplicate rows be de-duplicated?")
+        qs.append("Should the repeated rows be removed?")
     if not qs:
-        qs.append("What real-world question are you hoping this dataset can answer?")
+        qs.append("What do you want this file to tell you?")
     # de-dup while preserving order, cap to 6
     seen, uniq = set(), []
     for q in qs:

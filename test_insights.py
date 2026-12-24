@@ -150,7 +150,7 @@ def test_top_insights_honest_note_when_no_strong_pattern():
     rep = client.get(f"/datasets/{ds}/insights").json()
     tops = [i for i in rep["insights"] if i["category"] == "top_insights"]
     assert len(tops) == 1 and tops[0]["is_limitation"] is True
-    assert "No strong patterns found" in tops[0]["title"]
+    assert "Nothing strong stood out" in tops[0]["title"]
 
 
 def test_audience_mode_changes_words_not_math():
@@ -294,13 +294,13 @@ def test_leader_framing_clause_and_metrics():
     assert m["second_label"] == "Beta"
     assert m["leader_total"] > m["second_total"] > 0
     assert m["lead_pct"] > 0
-    assert "now the top" in wc["explanation"] and "Beta" in wc["explanation"]
+    assert "has the most rows of any" in wc["explanation"] and "Beta" in wc["explanation"]
 
     # Part 1b: the concentration card names the runner-up with its real share.
     conc = next((i for i in insights if i["id"] == "concentration_product"), None)
     assert conc is not None
     assert conc["supporting_metrics"]["runner_up"] == "Beta"
-    assert "more than the next" in conc["explanation"]
+    assert "and 26% have Beta" in conc["explanation"]
 
 
 def test_busiest_weekday_insight():
@@ -488,12 +488,12 @@ def test_single_outlier_phrasing():
     ds = _paste(_synthetic_csv())
     ins = client.get(f"/datasets/{ds}/insights").json()["insights"]
     an = next(i for i in ins if i["id"] == "anomaly_y")
-    assert an["title"] == "1 outlier row in y"          # no "(s)", singular
+    assert an["title"] == "1 odd value in y"          # no "(s)", singular
     assert an["supporting_metrics"]["outlier_count"] == 1
     # one value: stated directly, never "they range X–X"
-    assert "One value" in an["explanation"]
-    assert "they range" not in an["explanation"]
-    assert "stands far above the rest" in an["explanation"]
+    assert "One y value" in an["explanation"]
+    assert "values are far from the rest" not in an["explanation"]
+    assert "while most are between" in an["explanation"]
     assert "1,000" in an["explanation"]                 # thousands separator
 
 
@@ -501,10 +501,10 @@ def test_multiple_outliers_keep_a_range():
     ds = _paste(_multi_outlier_csv())
     ins = client.get(f"/datasets/{ds}/insights").json()["insights"]
     an = next(i for i in ins if i["id"] == "anomaly_v")
-    assert an["title"] == "3 outlier rows in v"          # no "(s)", plural
+    assert an["title"] == "3 odd values in v"          # no "(s)", plural
     assert an["supporting_metrics"]["outlier_count"] == 3
     # multiple outliers keep a range, formatted with thousands separators
-    assert "they range" in an["explanation"]
+    assert "values are far from the rest" in an["explanation"]
     assert "9,000 to 10,000" in an["explanation"]
 
 
@@ -528,14 +528,14 @@ def test_generic_date_column_wording(tmp_path):
     ds = _paste(p.read_text(), name="story")
     ins = client.get(f"/datasets/{ds}/insights").json()["insights"]
     trend = next(i for i in ins if i["id"] == "trend")
-    assert "Activity in this data" in trend["explanation"]
+    assert "rows per day" in trend["explanation"]
     assert "Your date activity" not in trend["explanation"]
 
     # A differently-named date column keeps the possessive "Your {name} activity".
     ds2 = _paste(_renamed_date_trend_csv(), name="renamed_date")
     ins2 = client.get(f"/datasets/{ds2}/insights").json()["insights"]
     trend2 = next(i for i in ins2 if i["id"] == "trend")
-    assert "Your day activity" in trend2["explanation"]
+    assert "rows per day" in trend2["explanation"]
 
 
 def test_small_sample_flagged_and_limitations_honest():
@@ -697,7 +697,7 @@ def test_story_sample_shows_strong_evidence_cards(tmp_path):
     assert trend, "expected a trend card"
     assert trend[0]["supporting_metrics"]["direction"] == "increasing"
     assert trend[0]["confidence"] > 0, "the upward trend should carry some confidence"
-    assert "increasing" in trend[0]["title"]
+    assert "More rows per day" in trend[0]["title"]
 
     # ...and that skew must surface as a confident busiest-weekday insight.
     weekday = [i for i in hidden if i["id"] == "time_pattern"]
@@ -706,15 +706,15 @@ def test_story_sample_shows_strong_evidence_cards(tmp_path):
     assert weekday[0]["confidence"] >= 0.7, "the Wednesday skew should read as high-confidence"
     assert "Wednesday" in weekday[0]["explanation"]
 
-    concentration = [i for i in hidden if "dominates" in i["title"]]
+    concentration = [i for i in hidden if i["title"].startswith("Most common")]
     assert concentration and concentration[0]["confidence"] >= 0.4, "expected a dominant-category card"
 
-    outlier = [i for i in anomalies if "outlier" in i["title"] and "revenue" in i["title"]]
+    outlier = [i for i in anomalies if "odd value" in i["title"] and "revenue" in i["title"]]
     assert outlier, "expected an outlier card on revenue"
     assert outlier[0]["supporting_metrics"]["outlier_count"] == 1, "expected exactly one obvious outlier"
     # A single, high-trust extreme must be flagged rare-but-real (not "probably wrong").
     assert outlier[0]["supporting_metrics"].get("rare_but_real") is True
-    assert "clearly far outside the normal range" in outlier[0]["explanation"]
+    assert "while most are between" in outlier[0]["explanation"]
 
 
 def test_chart_time_series_split_by(tmp_path):
@@ -1435,7 +1435,7 @@ def test_near_tie_is_not_dominant_and_single_outlier_says_most():
     ds = _paste("\n".join(rows))
     found = {i["id"]: i for i in client.get(f"/datasets/{ds}/insights").json()["insights"]}
     assert "concentration_city" not in found, "30 against 30 is a tie"
-    assert "while most sit between" in found["anomaly_amount"]["explanation"]
+    assert "while most are between" in found["anomaly_amount"]["explanation"]
 
 
 def test_loading_is_limited_per_account(monkeypatch):

@@ -288,12 +288,12 @@ def require_user(authorization: Optional[str] = Header(None)) -> str:
     401 if the header is missing/malformed or the token can't be verified.
     """
     if not authorization or not authorization.lower().startswith("bearer "):
-        raise HTTPException(status_code=401, detail="Sign in required (missing bearer token).")
+        raise HTTPException(status_code=401, detail="Please sign in first.")
     token = authorization.split(" ", 1)[1].strip()
     try:
         user = auth.user_id_from_token(token)
     except auth.AuthError:
-        raise HTTPException(status_code=401, detail="Invalid or expired session. Please sign in again.")
+        raise HTTPException(status_code=401, detail="You've been signed out. Please sign in again.")
     if user in _blocked_now:
         raise HTTPException(status_code=403, detail="This account is blocked. Email rowmirasupport@gmail.com.")
     _check_rate("call", user, CALLS_PER_MINUTE)
@@ -343,8 +343,8 @@ def _reload_dataset_locked(meta: dict) -> Dataset:
     else:
         raise HTTPException(
             status_code=404,
-            detail="This dataset's data isn't available anymore (uploaded data isn't kept "
-                   "after a restart). Please re-upload it.",
+            detail="The rows of this file are gone, because Rowmira doesn't keep uploaded rows. "
+                   "Please upload it again.",
         )
     ds = Dataset(id=dataset_id, table=table, columns=columns, row_count=row_count,
                  source=source, name=meta["name"], user_id=meta["user_id"],
@@ -367,7 +367,7 @@ def _get_dataset(dataset_id: str, user_id: str) -> Dataset:
         ds = _registry.get(dataset_id)
         if ds is not None and not _is_expired(ds):
             if ds.user_id != user_id:
-                raise HTTPException(status_code=403, detail="You don't have access to this dataset.")
+                raise HTTPException(status_code=403, detail="This file belongs to another account.")
             ds.last_access = time.time()
             return ds
         if ds is not None:  # expired -> drop the stale in-memory table, then reload
@@ -376,9 +376,9 @@ def _get_dataset(dataset_id: str, user_id: str) -> Dataset:
 
         meta = db.get_dataset(dataset_id)
         if meta is None:
-            raise HTTPException(status_code=404, detail="Dataset not found.")
+            raise HTTPException(status_code=404, detail="That file isn't here anymore. Open it again.")
         if meta["user_id"] != user_id:
-            raise HTTPException(status_code=403, detail="You don't have access to this dataset.")
+            raise HTTPException(status_code=403, detail="This file belongs to another account.")
         return _reload_dataset_locked(meta)
 
 
@@ -475,11 +475,11 @@ def _load_table_locked(table: str, path: str, row_cap: Optional[int]) -> tuple[l
     # Validation that needs the parsed shape.
     problem: Optional[str] = None
     if not columns:
-        problem = "No columns were detected in the file."
+        problem = "Rowmira found no columns in this file."
     elif row_count == 0:
-        problem = "The file has no data rows. Make sure the first row is a header and there is at least one data row below it."
+        problem = "This file has column names but no rows under them."
     elif all(c["name"].startswith("column") and c["name"][6:].isdigit() for c in columns):
-        problem = "No header row was detected. Please include column names in the first row of the CSV."
+        problem = "The first row needs column names, like Date, Product and Price."
     if problem:
         con.execute(f"DROP TABLE IF EXISTS {_qi(table)}")
         raise HTTPException(status_code=400, detail=problem)
@@ -519,7 +519,7 @@ def _create_dataset(path: str, name: str, source: str, user_id: str,
 def _cursor() -> duckdb.DuckDBPyConnection:
     """A per-request DuckDB cursor (safe for concurrent queries across threads)."""
     if con is None:
-        raise HTTPException(status_code=503, detail="Server not ready.")
+        raise HTTPException(status_code=503, detail="The server is still starting. Try again in a moment.")
     return con.cursor()
 
 
@@ -683,7 +683,7 @@ def _reject_if_private(host: str) -> None:
     try:
         infos = socket.getaddrinfo(host, None)
     except socket.gaierror as exc:
-        raise HTTPException(status_code=400, detail=f"Could not resolve the host {host!r}.") from exc
+        raise HTTPException(status_code=400, detail="That website can't be found. Check the link.") from exc
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
         if isinstance(ip, ipaddress.IPv6Address):
@@ -695,7 +695,7 @@ def _reject_if_private(host: str) -> None:
                 or ip.is_multicast or ip.is_unspecified):
             raise HTTPException(
                 status_code=400,
-                detail="That URL resolves to a private or local address, which isn't allowed.",
+                detail="That link points to a private network, so Rowmira can't open it.",
             )
 
 
@@ -704,7 +704,7 @@ def _validate_public_url(url: str) -> None:
     if parsed.scheme not in ("http", "https"):
         raise HTTPException(status_code=400, detail="The link must start with http:// or https://.")
     if not parsed.hostname:
-        raise HTTPException(status_code=400, detail="That doesn't look like a valid URL.")
+        raise HTTPException(status_code=400, detail="That doesn't look like a link. Copy the whole link and try again.")
     _reject_if_private(parsed.hostname)
 
 
@@ -804,7 +804,7 @@ def _fetch_csv_url(url: str) -> str:
     except (urllib.error.URLError, socket.timeout, TimeoutError, ValueError) as exc:
         raise HTTPException(
             status_code=400,
-            detail="Could not fetch that link. Check the URL is correct and reachable.",
+            detail="That link didn't open. Check it and try again.",
         ) from exc
 
     ctype = (resp.headers.get("Content-Type") or "").lower()
@@ -925,7 +925,7 @@ def upload_text(req: PasteRequest, user: str = Depends(require_loader)) -> dict[
     validation as the file upload path.
     """
     if not req.text.strip():
-        raise HTTPException(status_code=400, detail="No text was provided to analyze.")
+        raise HTTPException(status_code=400, detail="Paste some rows first.")
     data = req.text.encode("utf-8")
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(
@@ -959,7 +959,7 @@ def create_url_dataset(req: UrlRequest, user: str = Depends(require_loader)) -> 
     as an upload, and stored on the dataset so it can be re-fetched via /refresh.
     """
     if not req.url or not req.url.strip():
-        raise HTTPException(status_code=400, detail="Please provide a CSV link.")
+        raise HTTPException(status_code=400, detail="Paste a link first.")
     url = req.url.strip()
     path = _fetch_csv_url(url)
     try:
@@ -1030,14 +1030,13 @@ def refresh_dataset(dataset_id: str, user: str = Depends(require_loader)) -> dic
     """
     meta = db.get_dataset(dataset_id)
     if meta is None:
-        raise HTTPException(status_code=404, detail="Dataset not found.")
+        raise HTTPException(status_code=404, detail="That file isn't here anymore. Open it again.")
     if meta["user_id"] != user:
-        raise HTTPException(status_code=403, detail="You don't have access to this dataset.")
+        raise HTTPException(status_code=403, detail="This file belongs to another account.")
     if meta["source"] != "url" or not meta["source_url"]:
         raise HTTPException(
             status_code=400,
-            detail="This dataset has no source link to refresh. Refresh works on datasets "
-                   "loaded from a CSV link.",
+            detail="This file has no link to refresh from. Refresh works only for a linked sheet.",
         )
     return _refresh_from_source(meta)
 
@@ -1062,13 +1061,13 @@ def set_auto_refresh(dataset_id: str, req: AutoRefreshRequest,
         )
     meta = db.get_dataset(dataset_id)
     if meta is None:
-        raise HTTPException(status_code=404, detail="Dataset not found.")
+        raise HTTPException(status_code=404, detail="That file isn't here anymore. Open it again.")
     if meta["user_id"] != user:
-        raise HTTPException(status_code=403, detail="You don't have access to this dataset.")
+        raise HTTPException(status_code=403, detail="This file belongs to another account.")
     if meta["source"] != "url" or not meta["source_url"]:
         raise HTTPException(
             status_code=400,
-            detail="Auto-refresh is only available for datasets loaded from a CSV link.",
+            detail="Auto-refresh works only for a linked sheet.",
         )
     db.set_auto_refresh(dataset_id, req.mode)
     return {
@@ -1624,7 +1623,7 @@ def dataset_insights(
     ds = _get_dataset(dataset_id, user)
     where, params = _build_where(ds, filters)
     if con is None:
-        raise HTTPException(status_code=503, detail="Server not ready.")
+        raise HTTPException(status_code=503, detail="The server is still starting. Try again in a moment.")
     try:
         report = insights_mod.compute_report(con, ds.table, ds.columns, where, params, mode)
     except Exception:  # noqa: BLE001 - defence in depth; compute_report shouldn't raise
@@ -1638,19 +1637,19 @@ def dataset_insights(
                              "duplicate_example_rows": [],
                              "small_sample_warning": {"triggered": False, "row_count": ds.row_count,
                                                       "threshold": 30,
-                                                      "message": "Insights could not be computed for this dataset."}},
+                                                      "message": "The findings didn't load for this file."}},
             "insights": [{
                 "id": "insights_unavailable", "title": "Insights unavailable",
                 "category": "executive_summary",
-                "explanation": "The insight engine hit an unexpected error on this dataset. "
-                               "The rest of Rowmira (table, charts, export) still works.",
-                "why_it_matters": "No claim is shown because the computation did not complete.",
+                "explanation": "Something went wrong while reading this file. "
+                               "The table, charts and downloads still work.",
+                "why_it_matters": "Rowmira shows nothing here rather than guess.",
                 "confidence": 0.0, "trust_score": 0, "evidence_rows": [],
                 "evidence_columns": [c["name"] for c in ds.columns], "supporting_metrics": {},
-                "what_to_check_next": "Try a different slice, or re-upload the file.",
+                "what_to_check_next": "Open the file again.",
                 "is_limitation": True,
             }],
-            "follow_up_questions": ["Is the data well-formed enough to analyse?"],
+            "follow_up_questions": ["Does the first row have column names?"],
         }
     report["dataset_id"] = ds.id
     report["mode"] = mode if mode in insights_mod._MODES else "analyst"
@@ -1735,7 +1734,7 @@ def get_report(token: str, user: str = Depends(require_user)) -> dict[str, Any]:
     if row is None:
         raise HTTPException(status_code=404, detail="This report was not found.")
     if row["user_id"] != user:
-        raise HTTPException(status_code=403, detail="You don't have access to this report.")
+        raise HTTPException(status_code=403, detail="This report belongs to another account.")
     return row["payload"]
 
 
@@ -1870,9 +1869,9 @@ def _now_ist() -> datetime:
 def _weekly_meta(dataset_id: str, user_id: str) -> dict:
     meta = db.get_dataset(dataset_id)
     if meta is None:
-        raise HTTPException(status_code=404, detail="Dataset not found.")
+        raise HTTPException(status_code=404, detail="That file isn't here anymore. Open it again.")
     if meta["user_id"] != user_id:
-        raise HTTPException(status_code=403, detail="You don't have access to this dataset.")
+        raise HTTPException(status_code=403, detail="This file belongs to another account.")
     return meta
 
 
