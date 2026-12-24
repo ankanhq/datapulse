@@ -16,12 +16,15 @@ from __future__ import annotations
 import csv
 import hmac
 import base64
+import ctypes
 import http.client
 import io
 import ipaddress
+import itertools
 import json
 import os
 import re
+import shutil
 import socket
 import tempfile
 import threading
@@ -30,7 +33,7 @@ import urllib.error
 import urllib.request
 import uuid
 import zipfile
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Iterator, Optional
@@ -39,6 +42,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 import duckdb
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -78,7 +82,12 @@ CALLS_PER_MINUTE = int(os.getenv("DATAPULSE_CALLS_PER_MINUTE", "600"))
 MAX_UPLOAD_BYTES = int(os.getenv("DATAPULSE_MAX_UPLOAD_MB", "25")) * 1024 * 1024
 # An .xlsx is a zip: a small one can unpack to gigabytes. Refuse those unopened.
 MAX_EXCEL_UNPACKED_BYTES = int(os.getenv("DATAPULSE_MAX_EXCEL_UNPACKED_MB", "250")) * 1024 * 1024
-MAX_DATASETS = int(os.getenv("DATAPULSE_MAX_DATASETS", "8"))      # LRU cap
+MAX_EXCEL_TEXT_BYTES = 60 * 1024 * 1024
+# Rows stay in memory, so memory is what limits how many files can be open, not a
+# count: a small shop's file takes about 0.3 MB, a 25 MB file 35 to 70 MB. The rest of
+# the 512 MB is for the program itself (100) and for reading one large file (200).
+MAX_OPEN_BYTES = int(os.getenv("DATAPULSE_MAX_OPEN_MB", "120")) * 1024 * 1024
+MAX_OPEN_FILES = 500  # a backstop
 DATASET_TTL_SECONDS = int(os.getenv("DATAPULSE_DATASET_TTL", "1800"))  # 30 min
 # The sample is capped so it loads instantly and stays light regardless of how
 # big the source file is.
@@ -146,6 +155,7 @@ class Dataset:
     created_at: float = field(default_factory=time.time)
     last_access: float = field(default_factory=time.time)
     notes: list[str] = field(default_factory=list)  # what was left out on loading
+    size: int = 0                   # bytes its rows take in memory
 
     @property
     def column_names(self) -> list[str]:
@@ -172,7 +182,11 @@ class Dataset:
 
 con: Optional[duckdb.DuckDBPyConnection] = None
 _registry: dict[str, Dataset] = {}
-_lock = threading.Lock()
+_lock = threading.Lock()       # guards the registry; held only for a moment
+# One file is read at a time, because reading is what takes the most memory. Everyone
+# else keeps working meanwhile. Take this before _lock, never the other way round.
+_load_lock = threading.Lock()
+_excel_lock = threading.Lock()  # Excel is slow to read, so it has a queue of its own
 
 
 @asynccontextmanager
@@ -182,7 +196,7 @@ async def lifespan(app: FastAPI):
     db.init_db()  # open the metadata store (Postgres in prod, SQLite locally)
     print(f"[startup] Rowmira ready. Sample source: {SAMPLE_FILE_PATH!r}. "
           f"Limits: {MAX_UPLOAD_BYTES // (1024*1024)}MB/file, "
-          f"{MAX_DATASETS} datasets, {DATASET_TTL_SECONDS}s TTL.")
+          f"{MAX_OPEN_BYTES // (1024*1024)}MB of open files, {DATASET_TTL_SECONDS}s TTL.")
     yield
     if con is not None:
         con.close()
@@ -247,19 +261,61 @@ def _fmt_num(x: float) -> str:
     return f"{x:,.2f}".rstrip("0").rstrip(".")
 
 
-def _evict_locked() -> None:
-    """Drop stale and excess datasets. Caller must hold _lock."""
+def _drop_locked(dataset_id: str) -> None:
+    con.execute(f"DROP TABLE IF EXISTS {_qi(_registry[dataset_id].table)}")
+    del _registry[dataset_id]
+
+
+def _open_bytes() -> int:
+    """Memory held by the rows of all open files."""
+    return con.cursor().execute("SELECT COALESCE(SUM(memory_usage_bytes), 0) FROM duckdb_memory() "
+                                "WHERE tag = 'IN_MEMORY_TABLE'").fetchone()[0]
+
+
+def _evict_locked(keep: Optional[str] = None, room: int = 0) -> None:
+    """Close files nobody has used for a while, then as many as it takes to fit in
+    memory with ``room`` to spare. Caller must hold _lock. ``keep`` stays open.
+
+    What goes first is a large file left alone the longest: closing one of those makes
+    room that would otherwise cost dozens of small shops theirs. A file whose owner
+    has since opened another goes sooner still.
+    """
     assert con is not None
     now = time.time()
-    expired = [k for k, d in _registry.items() if now - d.last_access > DATASET_TTL_SECONDS]
-    for k in expired:
-        con.execute(f"DROP TABLE IF EXISTS {_qi(_registry[k].table)}")
-        del _registry[k]
-    # LRU: drop the least-recently-accessed until under the cap.
-    while len(_registry) > MAX_DATASETS:
-        oldest = min(_registry, key=lambda k: _registry[k].last_access)
-        con.execute(f"DROP TABLE IF EXISTS {_qi(_registry[oldest].table)}")
-        del _registry[oldest]
+    for k in [k for k, d in _registry.items() if k != keep and now - d.last_access > DATASET_TTL_SECONDS]:
+        _drop_locked(k)
+    while (len(_registry) > MAX_OPEN_FILES or _open_bytes() + room > MAX_OPEN_BYTES) and _registry.keys() - {keep}:
+        newest: dict[str, float] = {}
+        for d in _registry.values():
+            newest[d.user_id] = max(newest.get(d.user_id, 0), d.last_access)
+
+        def weight(k: str) -> float:
+            d = _registry[k]
+            idle = now - d.last_access + 60
+            return idle * (d.size + 100_000) * (1 if d.last_access == newest[d.user_id] else 20)
+
+        _drop_locked(max(_registry.keys() - {keep}, key=weight))
+
+
+try:
+    _malloc_trim = ctypes.CDLL("libc.so.6").malloc_trim
+except (OSError, AttributeError):  # not Linux
+    _malloc_trim = None
+
+
+@contextmanager
+def _loading(path: str, keep: Optional[str] = None):
+    """Wait for a turn to read a file and make room for its rows. Reading leaves tens
+    of MB that Python and DuckDB have finished with; hand it back afterwards, or a few
+    large files in a row would fill a small server."""
+    with _load_lock:
+        with _lock:
+            _evict_locked(keep, room=min(2 * os.path.getsize(path), MAX_OPEN_BYTES // 2))
+        try:
+            yield
+        finally:
+            if _malloc_trim:
+                _malloc_trim(0)
 
 
 _rate_lock = threading.Lock()
@@ -321,8 +377,8 @@ def _is_expired(ds: Dataset) -> bool:
     return time.time() - ds.last_access > DATASET_TTL_SECONDS
 
 
-def _reload_dataset_locked(meta: dict) -> Dataset:
-    """Rebuild a persisted dataset's in-memory DuckDB table. Assumes ``_lock`` held.
+def _reload_dataset(meta: dict) -> Dataset:
+    """Read a persisted dataset's rows into memory again.
 
     Only URL-backed (re-fetchable) and sample datasets can be reloaded after a
     restart/eviction; upload/paste data is not persisted, so we say so plainly.
@@ -330,31 +386,42 @@ def _reload_dataset_locked(meta: dict) -> Dataset:
     assert con is not None
     dataset_id, source = meta["id"], meta["source"]
     table = f"ds_{dataset_id}"
-    if source == "url" and meta.get("source_url"):
-        path = _fetch_csv_url(meta["source_url"])
-        try:
-            columns, row_count = _build_table_locked(table, path, None)
-        finally:
-            try:
-                os.unlink(path)
-            except OSError:
-                pass
-    elif source == "sample" and os.path.exists(SAMPLE_FILE_PATH):
-        columns, row_count = _build_table_locked(table, SAMPLE_FILE_PATH, SAMPLE_ROW_CAP)
-    else:
+    linked = source == "url" and meta.get("source_url")
+    if not linked and not (source == "sample" and os.path.exists(SAMPLE_FILE_PATH)):
         raise HTTPException(
             status_code=404,
             detail="The rows of this file are gone, because Rowmira doesn't keep uploaded rows. "
                    "Please upload it again.",
         )
-    ds = Dataset(id=dataset_id, table=table, columns=columns, row_count=row_count,
-                 source=source, name=meta["name"], user_id=meta["user_id"],
-                 source_url=meta.get("source_url"),
-                 created_at=meta.get("created_at") or time.time())
-    _registry[dataset_id] = ds
+    path = _fetch_csv_url(meta["source_url"]) if linked else None
+    try:
+        with _loading(path or SAMPLE_FILE_PATH):
+            with _lock:  # another request may have read it while this one waited
+                ds = _registry.get(dataset_id)
+                if ds is not None:
+                    ds.last_access = time.time()
+                    return ds
+                before = _open_bytes()
+            if path:
+                columns, row_count = _build_table(table, path, None)
+            else:
+                columns, row_count = _build_table(table, SAMPLE_FILE_PATH, SAMPLE_ROW_CAP)
+            ds = Dataset(id=dataset_id, table=table, columns=columns, row_count=row_count,
+                         source=source, name=meta["name"], user_id=meta["user_id"],
+                         source_url=meta.get("source_url"),
+                         created_at=meta.get("created_at") or time.time())
+            with _lock:
+                ds.size = max(0, _open_bytes() - before)
+                _registry[dataset_id] = ds
+                _evict_locked(dataset_id)
+    finally:
+        if path:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
     db.save_dataset(dataset_id, ds.user_id, ds.name, ds.source, ds.source_url,
                     ds.columns, ds.row_count, ds.created_at)
-    _evict_locked()
     return ds
 
 
@@ -372,24 +439,23 @@ def _get_dataset(dataset_id: str, user_id: str) -> Dataset:
             ds.last_access = time.time()
             return ds
         if ds is not None:  # expired -> drop the stale in-memory table, then reload
-            con.execute(f"DROP TABLE IF EXISTS {_qi(ds.table)}")
-            del _registry[dataset_id]
+            _drop_locked(dataset_id)
 
-        meta = db.get_dataset(dataset_id)
-        if meta is None:
-            raise HTTPException(status_code=404, detail="That file isn't here anymore. Open it again.")
-        if meta["user_id"] != user_id:
-            raise HTTPException(status_code=403, detail="This file belongs to another account.")
-        return _reload_dataset_locked(meta)
+    meta = db.get_dataset(dataset_id)
+    if meta is None:
+        raise HTTPException(status_code=404, detail="That file isn't here anymore. Open it again.")
+    if meta["user_id"] != user_id:
+        raise HTTPException(status_code=403, detail="This file belongs to another account.")
+    return _reload_dataset(meta)
 
 
-def _read_as_text_locked(table: str, path: str) -> list[str]:
+def _read_as_text(cur, table: str, path: str) -> list[str]:
     """Columns the reader would spoil, so they are loaded as text first: whole numbers
     with a leading zero, such as phone numbers and codes (the zero would go), and dates
     with a two-digit year (01/11/26 would become 26 November 2001). Best effort: a
     failed check changes nothing."""
     checks = []
-    for r in con.execute(f"PRAGMA table_info({_qi(table)})").fetchall():
+    for r in cur.execute(f"PRAGMA table_info({_qi(table)})").fetchall():
         col, kind = _qi(r[1]), r[2].upper()
         if "INT" in kind:
             checks.append((r[1], f"COALESCE(BOOL_OR(REGEXP_MATCHES({col}, '^\\s*0[0-9]')), false)"))
@@ -398,7 +464,7 @@ def _read_as_text_locked(table: str, path: str) -> list[str]:
     if not checks:
         return []
     try:
-        found = con.execute(
+        found = cur.execute(
             f"SELECT {', '.join(c for _, c in checks)} FROM read_csv_auto(?, header=true, ignore_errors=true, "
             f"null_padding=true, all_varchar=true)", [path]).fetchone()
     except duckdb.Error:
@@ -406,18 +472,18 @@ def _read_as_text_locked(table: str, path: str) -> list[str]:
     return [name for (name, _), yes in zip(checks, found) if yes]
 
 
-def _build_table_locked(table: str, path: str, row_cap: Optional[int],
+def _build_table(table: str, path: str, row_cap: Optional[int],
                         notes: Optional[list[str]] = None) -> tuple[list[dict], int]:
     """Load the file at ``path``, first putting right what trips up the reader (see
-    tidy.py). What was left out is added to ``notes``. Assumes ``_lock`` is held."""
+    tidy.py). What was left out is added to ``notes``. Assumes ``_load_lock`` is held."""
     if row_cap:  # our own sample file
-        return _load_table_locked(table, path, row_cap)
+        return _load_table(table, path, row_cap)
     try:
         ready, said = tidy.tidy_file(path)
     except Exception:  # noqa: BLE001 - never worse than reading the file as it is
         ready, said = path, []
     try:
-        result = _load_table_locked(table, ready, None)
+        result = _load_table(table, ready, None)
     finally:
         if ready != path:
             os.unlink(ready)
@@ -426,13 +492,13 @@ def _build_table_locked(table: str, path: str, row_cap: Optional[int],
     return result
 
 
-def _load_table_locked(table: str, path: str, row_cap: Optional[int]) -> tuple[list[dict], int]:
+def _load_table(table: str, path: str, row_cap: Optional[int]) -> tuple[list[dict], int]:
     """Load the CSV at ``path`` into ``table`` and validate the parsed shape.
 
-    Assumes ``_lock`` is held. Returns ``(columns, row_count)`` or raises
+    Assumes ``_load_lock`` is held. Returns ``(columns, row_count)`` or raises
     HTTPException(400) with a friendly message, dropping the table on failure.
     """
-    assert con is not None
+    cur = _cursor()
     limit = f" LIMIT {int(row_cap)}" if row_cap else ""
     try:
         # Tolerant read: skip bad lines and pad ragged rows rather than
@@ -440,23 +506,23 @@ def _load_table_locked(table: str, path: str, row_cap: Optional[int]) -> tuple[l
         # out. sample_size=-1 scans the whole (<=25MB) file for type detection.
         # OR REPLACE so reloading a persisted dataset into its deterministic table
         # name (ds_<id>) is idempotent even if a stale table lingers.
-        con.execute(
+        cur.execute(
             f"CREATE OR REPLACE TABLE {_qi(table)} AS "
             f"SELECT * FROM read_csv_auto(?, header=true, ignore_errors=true, "
             f"null_padding=true, sample_size=-1){limit}",
             [path],
         )
     except Exception as exc:  # noqa: BLE001 - any parse failure -> friendly 400
-        con.execute(f"DROP TABLE IF EXISTS {_qi(table)}")
+        cur.execute(f"DROP TABLE IF EXISTS {_qi(table)}")
         raise HTTPException(
             status_code=400,
             detail=f"Could not read this file as CSV. {str(exc).splitlines()[0].replace(path, 'the file')}",
         ) from exc
 
-    codes = _read_as_text_locked(table, path)
+    codes = _read_as_text(cur, table, path)
     if codes:
         types = ", ".join("'" + c.replace("'", "''") + "': 'VARCHAR'" for c in codes)
-        con.execute(
+        cur.execute(
             f"CREATE OR REPLACE TABLE {_qi(table)} AS "
             f"SELECT * FROM read_csv_auto(?, header=true, ignore_errors=true, "
             f"null_padding=true, sample_size=-1, types={{{types}}}){limit}",
@@ -464,14 +530,14 @@ def _load_table_locked(table: str, path: str, row_cap: Optional[int]) -> tuple[l
         )
 
     if not row_cap:
-        tidy.fix_columns(con, table)
-    info = con.execute(f"PRAGMA table_info({_qi(table)})").fetchall()
+        tidy.fix_columns(cur, table)
+    info = cur.execute(f"PRAGMA table_info({_qi(table)})").fetchall()
     # PRAGMA table_info -> (cid, name, type, notnull, dflt_value, pk)
     columns = [
         {"name": r[1], "type": _classify(r[2]), "sql_type": r[2]}
         for r in info
     ]
-    row_count = con.execute(f"SELECT COUNT(*) FROM {_qi(table)}").fetchone()[0]
+    row_count = cur.execute(f"SELECT COUNT(*) FROM {_qi(table)}").fetchone()[0]
 
     # Validation that needs the parsed shape.
     problem: Optional[str] = None
@@ -482,7 +548,7 @@ def _load_table_locked(table: str, path: str, row_cap: Optional[int]) -> tuple[l
     elif all(c["name"].startswith("column") and c["name"][6:].isdigit() for c in columns):
         problem = "The first row needs column names, like Date, Product and Price."
     if problem:
-        con.execute(f"DROP TABLE IF EXISTS {_qi(table)}")
+        cur.execute(f"DROP TABLE IF EXISTS {_qi(table)}")
         raise HTTPException(status_code=400, detail=problem)
 
     return columns, int(row_count)
@@ -502,16 +568,19 @@ def _create_dataset(path: str, name: str, source: str, user_id: str,
     dataset_id = uuid.uuid4().hex
     table = f"ds_{dataset_id}"  # hex-only -> always a safe identifier
 
-    with _lock:
-        notes: list[str] = []
-        columns, row_count = _build_table_locked(table, path, row_cap, notes)
+    notes: list[str] = []
+    with _loading(path):
+        before = _open_bytes()
+        columns, row_count = _build_table(table, path, row_cap, notes)
         ds = Dataset(
             id=dataset_id, table=table, columns=columns, row_count=row_count,
             source=source, name=name, user_id=user_id, source_url=source_url,
             notes=notes,
         )
-        _registry[dataset_id] = ds
-        _evict_locked()
+        with _lock:
+            ds.size = max(0, _open_bytes() - before)
+            _registry[dataset_id] = ds
+            _evict_locked(dataset_id)
     db.save_dataset(dataset_id, user_id, name, source, source_url, columns,
                     row_count, ds.created_at)
     return ds
@@ -619,46 +688,129 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+# What counts as an empty cell: Excel's own errors, and the usual ways to write "none".
+_NO_VALUE = frozenset((
+    "", "#N/A", "#N/A N/A", "#NA", "-1.#IND", "-1.#QNAN", "-NaN", "-nan", "1.#IND", "1.#QNAN", "<NA>",
+    "N/A", "NA", "NULL", "NaN", "None", "n/a", "nan", "null",
+    "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#NULL!"))
+_MIDNIGHT = datetime.min.time()
+
+
+def _excel_cell(v: Any) -> Any:
+    """One cell as the CSV should have it: 5.0 is 5, and a date without a time is a date."""
+    if v is None or v is True or v is False:
+        return v
+    if isinstance(v, str):
+        return None if v in _NO_VALUE else v
+    if isinstance(v, float) and v.is_integer():
+        return int(v)
+    if isinstance(v, datetime) and v.time() == _MIDNIGHT:
+        return v.date()
+    return v
+
+
+def _headings(cells: list, width: int) -> list[str]:
+    """A name for every column, no two the same."""
+    out, seen = [], set()
+    for n in range(width):
+        v = cells[n] if n < len(cells) else None
+        name = base = "" if v is None else str(v)
+        if not name:
+            name = base = f"Unnamed: {n}"
+        k = 0
+        while name in seen:
+            k += 1
+            name = f"{base}.{k}"
+        seen.add(name)
+        out.append(name)
+    return out
+
+
+def _xlsx_to_csv(src_path: str, out_path: str) -> None:
+    """The first sheet, one row at a time. A sheet read whole took hundreds of MB; this
+    holds one row, and the workbook's list of different texts."""
+    import openpyxl  # lazy: keeps base memory/startup low for the CSV path
+
+    book = openpyxl.load_workbook(src_path, read_only=True, data_only=True, keep_links=False)
+    try:
+        sheet = book.worksheets[0]
+        sheet.reset_dimensions()  # the size a file claims can be wrong
+        rows = (_trimmed([_excel_cell(v) for v in row]) for row in sheet.iter_rows(values_only=True))
+        top = list(itertools.islice(rows, tidy.HEAD_ROWS))
+        wide = max(map(len, top), default=0)
+        first = tidy.header_index([["" if v is None else str(v) for v in r] + [""] * (wide - len(r)) for r in top])
+        head, width = (top[first] if top else []), wide
+        with tempfile.TemporaryFile("w+", prefix="datapulse_", encoding="utf-8", newline="") as body:
+            write, blank = csv.writer(body, lineterminator="\n").writerow, 0
+            for row in itertools.chain(top[first + 1:], rows):
+                if not row:  # kept only if more rows follow
+                    blank += 1
+                    continue
+                for _ in range(blank):
+                    write([None] * max(width, 1))
+                blank = 0
+                width = max(width, len(row))
+                write(row + [None] * (width - len(row)))
+            body.seek(0)
+            with open(out_path, "w", encoding="utf-8", newline="") as out:
+                csv.writer(out, lineterminator="\n").writerow(_headings(head, width))
+                if width == wide:
+                    shutil.copyfileobj(body, out, 1024 * 1024)
+                else:  # a later row was wider than the first ones: bring the rest up to it
+                    done = csv.writer(out, lineterminator="\n")
+                    for row in csv.reader(body):
+                        done.writerow(row + [""] * (width - len(row)))
+    finally:
+        book.close()
+
+
+def _trimmed(row: list) -> list:
+    while row and row[-1] is None:
+        row.pop()
+    return row
+
+
+def _xls_to_csv(src_path: str, out_path: str) -> None:
+    """The old format. It holds at most 65,536 rows, so it can be read whole."""
+    import pandas as pd  # lazy
+
+    top = pd.read_excel(src_path, sheet_name=0, header=None, nrows=tidy.HEAD_ROWS, dtype=str)
+    first = tidy.header_index(top.fillna("").values.tolist())
+    # dtype=object keeps text as text: "0987654321" must not become a number.
+    df = pd.read_excel(src_path, sheet_name=0, header=first, dtype=object)
+    for i in range(df.shape[1]):
+        df.isetitem(i, df.iloc[:, i].map(
+            lambda v: v.date() if isinstance(v, datetime) and not pd.isna(v) and v.time() == _MIDNIGHT else v))
+    df.to_csv(out_path, index=False)
+
+
 def _excel_to_csv(src_path: str) -> str:
     """Read the first sheet of an Excel file and write it to a temp CSV path.
 
-    By converting to CSV and then feeding it through the same read_csv_auto
-    path as a normal upload, Excel files get byte-for-byte identical column
-    detection, table, chart and export behaviour. pandas is imported lazily so
-    the dependency is only loaded when an Excel file is actually uploaded.
+    By converting to CSV and then feeding it through the same read_csv_auto path as a
+    normal upload, Excel files get the same column detection, charts and export.
     """
     try:
         with zipfile.ZipFile(src_path) as z:
-            unpacked = sum(i.file_size for i in z.infolist())
+            parts = {i.filename: i.file_size for i in z.infolist()}
     except zipfile.BadZipFile:
-        unpacked = 0  # an old .xls, or not Excel at all: the reader below says so
-    if unpacked > MAX_EXCEL_UNPACKED_BYTES:
+        parts = {}  # an old .xls, or not Excel at all: the reader below says so
+    # The list of different texts is the one part that must be held in memory.
+    if sum(parts.values()) > MAX_EXCEL_UNPACKED_BYTES or parts.get("xl/sharedStrings.xml", 0) > MAX_EXCEL_TEXT_BYTES:
         raise HTTPException(status_code=413, detail="This Excel file is too large once opened. "
                             "Save the sheet you need as CSV and upload that.")
 
-    import pandas as pd  # lazy: keeps base memory/startup low for the CSV path
-
+    out = tempfile.NamedTemporaryFile(prefix="datapulse_", suffix=".csv", delete=False)
+    out.close()
     try:
-        # sheet_name=0 -> first sheet. Engine is chosen from the file extension
-        # (openpyxl for .xlsx, xlrd for legacy .xls).
-        top = pd.read_excel(src_path, sheet_name=0, header=None, nrows=tidy.HEAD_ROWS, dtype=str)
-        first = tidy.header_index(top.fillna("").values.tolist())
-        # dtype=object keeps text as text: "0987654321" must not become a number.
-        df = pd.read_excel(src_path, sheet_name=0, header=first, dtype=object)
-        midnight = datetime.min.time()
-        for i in range(df.shape[1]):
-            df.isetitem(i, df.iloc[:, i].map(
-                lambda v: v.date() if isinstance(v, datetime) and not pd.isna(v) and v.time() == midnight else v))
+        (_xlsx_to_csv if parts else _xls_to_csv)(src_path, out.name)
     except Exception as exc:  # noqa: BLE001 - any read failure -> friendly 400
+        os.unlink(out.name)
         raise HTTPException(
             status_code=400,
-            detail=f"Could not read this Excel file. {str(exc).splitlines()[0]}",
+            detail=f"Could not read this Excel file. {(str(exc).splitlines() or [''])[0]}",
         ) from exc
-
-    csv_tmp = tempfile.NamedTemporaryFile(prefix="datapulse_", suffix=".csv", delete=False)
-    csv_tmp.close()
-    df.to_csv(csv_tmp.name, index=False)
-    return csv_tmp.name
+    return out.name
 
 
 # ---------------------------------------------------------------------------
@@ -896,14 +1048,16 @@ async def upload_dataset(file: UploadFile = File(...),
         if size == 0:
             raise HTTPException(status_code=400, detail="The uploaded file is empty.")
 
-        if is_excel:
-            load_path = _excel_to_csv(tmp.name)
-            cleanup.append(load_path)
-        else:
-            load_path = tmp.name
+        def load() -> Dataset:
+            path = tmp.name
+            if is_excel:
+                with _excel_lock:
+                    path = _excel_to_csv(tmp.name)
+                cleanup.append(path)
+            return _create_dataset(path, name=filename, source="upload", user_id=user)
 
-        ds = _create_dataset(load_path, name=filename, source="upload", user_id=user)
-        return ds.public()
+        # On a worker thread: reading takes seconds, and the server must answer others.
+        return (await run_in_threadpool(load)).public()
     finally:
         for path in cleanup:
             try:
@@ -996,17 +1150,21 @@ def _refresh_from_source(meta: dict) -> dict[str, Any]:
     path = _fetch_csv_url(source_url)
     tmp_table = f"ds_{uuid.uuid4().hex}"
     try:
-        with _lock:
-            columns, row_count = _build_table_locked(tmp_table, path, None)
-            live = _registry.get(dataset_id)
-            if live is not None:
-                con.execute(f"DROP TABLE IF EXISTS {_qi(live.table)}")
-                con.execute(f"ALTER TABLE {_qi(tmp_table)} RENAME TO {_qi(live.table)}")
-                live.columns = columns
-                live.row_count = row_count
-                live.last_access = time.time()
-            else:
-                con.execute(f"DROP TABLE IF EXISTS {_qi(tmp_table)}")
+        with _loading(path, keep=dataset_id):
+            before = _open_bytes()
+            columns, row_count = _build_table(tmp_table, path, None)
+            with _lock:
+                live = _registry.get(dataset_id)
+                if live is not None:
+                    live.size = max(0, _open_bytes() - before)
+                    con.execute(f"DROP TABLE IF EXISTS {_qi(live.table)}")
+                    con.execute(f"ALTER TABLE {_qi(tmp_table)} RENAME TO {_qi(live.table)}")
+                    live.columns = columns
+                    live.row_count = row_count
+                    live.last_access = time.time()
+                    _evict_locked(dataset_id)
+                else:
+                    con.execute(f"DROP TABLE IF EXISTS {_qi(tmp_table)}")
         now = time.time()
         db.save_dataset(dataset_id, meta["user_id"], meta["name"], "url", source_url,
                         columns, row_count, meta.get("created_at"))
@@ -2035,8 +2193,8 @@ def weekly_build(dataset_id: str, x_refresh_secret: Optional[str] = Header(None)
     table, path = f"wk_{uuid.uuid4().hex}", None
     try:
         path = _fetch_csv_url(meta["source_url"])
-        with _lock:
-            columns, _ = _build_table_locked(table, path, None)
+        with _loading(path):
+            columns, _ = _build_table(table, path, None)
         if weekly.date_column(columns) is None:
             raise HTTPException(status_code=400, detail="The sheet no longer has a column of dates.")
         d = weekly.digest(_cursor(), table, columns, row["metric"], this_monday - timedelta(days=7))

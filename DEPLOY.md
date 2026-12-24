@@ -87,7 +87,7 @@ Record the frontend URL, e.g. `https://datapulse-frontend.vercel.app`.
 - `DATAPULSE_CORS_ORIGINS` — comma-separated allowed frontend origins **(required in prod)**
 - `DATAPULSE_DATA_FILE` — source file for the sample endpoint (default `./data_100k.csv` in the image)
 - `DATAPULSE_MAX_UPLOAD_MB` — per-upload size limit, MB (default 25)
-- `DATAPULSE_MAX_DATASETS` — max in-memory datasets before LRU eviction (default 8)
+- `DATAPULSE_MAX_OPEN_MB` — memory for the rows of open files; past it, the least recently used are closed (default 120)
 - `DATAPULSE_DATASET_TTL` — seconds before an idle dataset is evicted (default 1800)
 - `DATAPULSE_SAMPLE_ROWS` — row cap for the sample (default 50000)
 - `REFRESH_SECRET` — shared secret guarding `POST /internal/refresh-due`; must match the `REFRESH_SECRET` repo secret used by the `scheduled-refresh` GitHub Action (leave unset to disable scheduled auto-refresh — the endpoint then rejects every call)

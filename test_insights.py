@@ -28,6 +28,7 @@ os.environ["DATAPULSE_LOADS_PER_MINUTE"] = os.environ["DATAPULSE_CALLS_PER_MINUT
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{tempfile.mkdtemp()}/datapulse_test.db")
 
 import jwt
+import openpyxl
 import pytest
 from fastapi.testclient import TestClient
 
@@ -755,6 +756,7 @@ def test_chart_time_series_without_split_is_unchanged(tmp_path):
 
 
 import contextlib
+import csv
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -1607,3 +1609,98 @@ def test_profile_picture_is_private_checked_and_deleted_with_the_account():
     put("fox")
     client.delete("/account", headers=a)
     assert get(a) is None
+
+
+# --- many people at once ----------------------------------------------------
+
+def _crowd_person(sub):
+    return {"Authorization": f"Bearer {_token(sub=sub, email=f'{sub}@x.com')}"}
+
+
+def _crowd_shop_csv(rows=300):
+    return "date,item,amount\n" + "\n".join(f"2025-01-{i % 28 + 1:02d},Item {i % 7},{i}" for i in range(rows))
+
+
+def _crowd_open_file(sub, text=None):
+    r = client.post("/datasets", headers=_crowd_person(sub), files={"file": (f"{sub}.csv", text or _crowd_shop_csv(), "text/csv")})
+    assert r.status_code == 200, r.text
+    return r.json()["dataset_id"]
+
+
+def test_many_small_files_stay_open():
+    opened = [(f"many-{i}", _crowd_open_file(f"many-{i}")) for i in range(40)]
+    for sub, did in opened:
+        assert client.get(f"/datasets/{did}/summary", headers=_crowd_person(sub)).status_code == 200
+
+
+def test_full_memory_closes_a_persons_older_file_first(monkeypatch):
+    waiting = _crowd_open_file("patient")           # the oldest file of all
+    older, newer = _crowd_open_file("busy"), _crowd_open_file("busy")
+    with main._lock:
+        for did, ds in list(main._registry.items()):  # leave only these three in play
+            if did not in (waiting, older, newer):
+                main._drop_locked(did)
+    monkeypatch.setattr(main, "MAX_OPEN_FILES", 2)
+    with main._lock:
+        main._evict_locked(newer)
+    assert set(main._registry) == {waiting, newer}
+    monkeypatch.setattr(main, "MAX_OPEN_FILES", 500)
+    _crowd_open_file("big", _crowd_shop_csv(60_000))
+    later = _crowd_open_file("later")
+    monkeypatch.setattr(main, "MAX_OPEN_FILES", 3)
+    with main._lock:
+        main._evict_locked(later)
+    assert set(main._registry) == {waiting, newer, later}, "one large file goes before small ones"
+    monkeypatch.setattr(main, "MAX_OPEN_FILES", 500)
+    monkeypatch.setattr(main, "MAX_OPEN_BYTES", 0)
+    with main._lock:
+        main._evict_locked(newer)
+    assert set(main._registry) == {newer}               # the file just opened always stays
+    assert client.get(f"/datasets/{waiting}/summary", headers=_crowd_person("patient")).status_code == 404
+
+
+def test_others_keep_working_while_a_file_loads(monkeypatch):
+    did = _crowd_open_file("reader")
+    started, finish = threading.Event(), threading.Event()
+    build = main._build_table
+
+    def slow(*args, **kw):
+        started.set()
+        assert finish.wait(20)
+        return build(*args, **kw)
+
+    monkeypatch.setattr(main, "_build_table", slow)
+    loading = threading.Thread(target=_crowd_open_file, args=("loader",))
+    loading.start()
+    try:
+        assert started.wait(10)
+        assert client.get(f"/datasets/{did}/summary", headers=_crowd_person("reader")).status_code == 200
+        assert loading.is_alive()
+    finally:
+        finish.set()
+        loading.join(20)
+
+
+def test_excel_is_read_row_by_row_with_the_same_result():
+    book = openpyxl.Workbook()
+    sheet = book.active
+    for row in (["item", "item", None, "when", "code"],
+                ["a", 5.0, None, datetime(2025, 1, 2), "0987"],
+                [],
+                ["#N/A", 5.25, "x", datetime(2025, 1, 2, 3, 4), "l1\nl2"]):
+        sheet.append(row)
+    for n in range(60):
+        sheet.append(["b", n])
+    sheet.append(["c", 1, 2, None, 5, "wider"])
+    sheet.append([None, None])
+    with tempfile.TemporaryDirectory() as folder:
+        book.save(f"{folder}/x.xlsx")
+        out = main._excel_to_csv(f"{folder}/x.xlsx")
+        with open(out, newline="") as f:
+            rows = list(csv.reader(f))
+        os.unlink(out)
+    assert rows[0] == ["item", "item.1", "Unnamed: 2", "when", "code", "Unnamed: 5"]
+    assert rows[1] == ["a", "5", "", "2025-01-02", "0987", ""]
+    assert rows[2] == [""] * 6
+    assert rows[3] == ["", "5.25", "x", "2025-01-02 03:04:00", "l1\nl2", ""]
+    assert rows[-1] == ["c", "1", "2", "", "5", "wider"] and len(rows) == 65
