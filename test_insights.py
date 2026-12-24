@@ -1739,3 +1739,64 @@ def test_decimal_commas_are_numbers():
     rows = client.get(f"/datasets/{r['dataset_id']}/query").json()["data"]
     assert [x["Preis"] for x in rows] == [1234.5, -3.05] and [x["Zahl"] for x in rows] == [12.5, 7]
     assert [x["Code"] for x in rows] == [1234, 2500]
+
+
+# --- ask in plain words ----------------------------------------------------
+
+def _shop_file():
+    """60 days from January 1, 2026. Latte sells most, Tea is worth most in March."""
+    rows = ["Bill,Date,Shop,Item,Quantity,Paid by,Amount"]
+    bill = 1
+    for d in range(75):
+        day = date(2026, 1, 1) + timedelta(days=d)
+        for shop, item, n, paid, amount in (("Main Street", "Latte", 3, "Card", 10), ("main street", "Tea", 1, "Cash", 4),
+                                            ("Station", "Tea", 1, "Card", 20 if day.month == 3 else 4)):
+            rows.append(f"{1000 + bill},{day},{shop},{item},{n},{paid},{amount}")
+            bill += 1
+    return _paste("\n".join(rows))
+
+
+def _ask(ds, question):
+    r = client.post(f"/datasets/{ds}/ask", json={"question": question})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_ask_answers_from_the_file():
+    ds = _shop_file()
+    top = _ask(ds, "Which item sold the most?")
+    assert top["answer"].startswith("Latte has the highest total Quantity: 225")
+    march = _ask(ds, "which item brought in the most money in march?")
+    assert march["answer"].startswith("Tea has the highest total Amount: 384") and "March 2026" in march["reading"]
+    assert _ask(ds, "total amount for main street")["value"] == 1050  # both spellings
+    assert _ask(ds, "how many shops do we have")["answer"] == "There are 2 different values in Shop."
+    assert _ask(ds, "how many lattes in february")["answer"] == "28 rows match."
+    assert _ask(ds, "What percent of rows are paid by cash?")["answer"] == "Cash is 33% of all rows: 75 of 225."
+    pair = _ask(ds, "January vs February")
+    assert [i["value"] for i in pair["items"]] == [558, 504] and pair["answer"].startswith("February 2026 is lower")
+    assert _ask(ds, "which itm sold the most")["answer"] == top["answer"]  # a typing slip
+
+
+def test_ask_says_when_it_cannot():
+    ds = _shop_file()
+    for question, words in (("sales in Delhi", "“Delhi”"), ("why did sales drop", "not why"), ("what will I sell next month", "the future"),
+                            ("asdf qwerty", "didn't understand"), ("", "Type a question"), ("February 30", "no 30 February")):
+        got = _ask(ds, question)
+        assert not got["ok"] and words in got["answer"], (question, got)
+        assert all(_ask(ds, q)["ok"] for q in got["examples"])
+    assert client.post(f"/datasets/{ds}/ask", json={"question": "x" * 301}).status_code == 422
+
+
+def test_ask_never_breaks_on_odd_words():
+    ds = _shop_file()
+    for question in ("'; DROP TABLE x; --", "%%%", "\"Shop\"", "top 0 items", "over over 5", "amount under 0", "((((", "🙂 best 🙂", "1 may 9999"):
+        assert "answer" in _ask(ds, question)
+    assert client.get(f"/datasets/{ds}/summary").status_code == 200
+
+
+def test_good_questions_all_have_answers():
+    for ds in (_shop_file(), _paste("City,Status\n" + "\n".join(["Hull,Active", "York,Left", "York,Active"] * 5)), _paste("a\n1\n2\n3")):
+        ideas = client.get(f"/datasets/{ds}/questions").json()["questions"]
+        assert ideas
+        for idea in ideas:
+            assert _ask(ds, idea["question"])["answer"] == idea["answer"]
