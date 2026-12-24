@@ -1395,6 +1395,38 @@ def test_admin_says_so_when_the_key_is_missing(monkeypatch):
     assert client.get("/admin/users").status_code == 503
 
 
+@pytest.mark.parametrize("pasted, fetched", [
+    ("https://docs.google.com/spreadsheets/d/AB_c-1/edit?usp=sharing",
+     "https://docs.google.com/spreadsheets/d/AB_c-1/export?format=csv"),
+    ("https://docs.google.com/spreadsheets/d/AB_c-1/edit?gid=42#gid=42",
+     "https://docs.google.com/spreadsheets/d/AB_c-1/export?format=csv&gid=42"),
+    ("https://docs.google.com/spreadsheets/u/1/d/AB_c-1/edit#gid=7",
+     "https://docs.google.com/spreadsheets/d/AB_c-1/export?format=csv&gid=7"),
+    ("https://docs.google.com/spreadsheets/d/AB_c-1",
+     "https://docs.google.com/spreadsheets/d/AB_c-1/export?format=csv"),
+    ("https://docs.google.com/spreadsheets/d/e/2PACX-x/pubhtml?gid=3&single=true",
+     "https://docs.google.com/spreadsheets/d/e/2PACX-x/pub?output=csv&gid=3&single=true"),
+    # Already CSV, or not a Google Sheet: untouched.
+    ("https://docs.google.com/spreadsheets/d/e/2PACX-x/pub?output=csv",) * 2,
+    ("https://docs.google.com/spreadsheets/d/AB_c-1/export?format=csv&gid=0",) * 2,
+    ("https://example.com/spreadsheets/d/AB_c-1/edit",) * 2,
+])
+def test_google_sheet_links_become_csv(pasted, fetched):
+    assert main._sheet_csv_url(pasted) == fetched
+
+
+def test_private_google_sheet_says_how_to_share(monkeypatch):
+    class SignInPage:
+        headers = {"Content-Type": "text/html; charset=utf-8"}
+        def close(self): pass
+    class Opener:
+        def open(self, req, timeout): return SignInPage()
+    monkeypatch.setattr(main, "_validate_public_url", lambda url: None)
+    monkeypatch.setattr(main.urllib.request, "build_opener", lambda *a: Opener())
+    r = client.post("/datasets/url", json={"url": "https://docs.google.com/spreadsheets/d/AB/edit"})
+    assert r.status_code == 400 and "Anyone with the link" in r.json()["detail"]
+
+
 def test_near_tie_is_not_dominant_and_single_outlier_says_most():
     rows = ["city,amount"] + [f"{['Kolkata', 'Delhi'][i % 2]},{9000 if i == 20 else 100 + i % 7 * 10}"
                               for i in range(60)]
