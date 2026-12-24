@@ -46,6 +46,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+import ask as ask_mod
 import auth
 import cleaning
 import db
@@ -1541,6 +1542,27 @@ def clean_copy(dataset_id: str, req: CleanRequest, user: str = Depends(require_u
     except cleaning.BadFix as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return StreamingResponse(_stream_csv(sql, params), media_type="text/csv")
+
+
+# ---------------------------------------------------------------------------
+# Ask in plain words. Rules, not an AI service (see ask.py).
+# ---------------------------------------------------------------------------
+
+class AskRequest(BaseModel):
+    question: str = Field(max_length=300)
+
+
+@app.post("/datasets/{dataset_id}/ask")
+def ask_question(dataset_id: str, req: AskRequest, user: str = Depends(require_user)) -> dict[str, Any]:
+    ds = _get_dataset(dataset_id, user)
+    return ask_mod.answer(_cursor(), ds.table, ds.columns, ds.row_count, req.question)
+
+
+@app.get("/datasets/{dataset_id}/questions")
+def good_questions(dataset_id: str, user: str = Depends(require_user)) -> dict[str, Any]:
+    """Questions worth asking of this file, each with its answer."""
+    ds = _get_dataset(dataset_id, user)
+    return {"questions": ask_mod.ideas(_cursor(), ds.table, ds.columns, ds.row_count)}
 
 
 def _has_times(cur, ds: Dataset, column: str) -> bool:  # noqa: ANN001
