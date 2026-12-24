@@ -516,7 +516,8 @@ def _load_table(table: str, path: str, row_cap: Optional[int]) -> tuple[list[dic
         cur.execute(f"DROP TABLE IF EXISTS {_qi(table)}")
         raise HTTPException(
             status_code=400,
-            detail=f"Could not read this file as CSV. {str(exc).splitlines()[0].replace(path, 'the file')}",
+            detail="Rowmira couldn't read this file as a table. Check that the first row has column names, "
+                   "or save it as a CSV from Excel or Google Sheets, then try again.",
         ) from exc
 
     codes = _read_as_text(cur, table, path)
@@ -808,7 +809,8 @@ def _excel_to_csv(src_path: str) -> str:
         os.unlink(out.name)
         raise HTTPException(
             status_code=400,
-            detail=f"Could not read this Excel file. {(str(exc).splitlines() or [''])[0]}",
+            detail="Rowmira couldn't read this Excel file. It may be damaged, locked with a password, or not "
+                   "really an Excel file. Open it in Excel, save it again as .xlsx, then try once more.",
         ) from exc
     return out.name
 

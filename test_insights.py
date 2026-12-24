@@ -515,7 +515,7 @@ def test_big_lead_reads_as_a_multiple():
     wc = next(i for i in ins if i["id"] == "what_changed")
     lead_pct = wc["supporting_metrics"]["lead_pct"]
     assert lead_pct > 200                                # exact percent kept in metrics
-    assert "× ahead of" in wc["explanation"]             # rendered as a multiple
+    assert "9 times as many as Beta" in wc["explanation"]
     # the raw ">200%" figure must NOT appear as the lead in the copy
     assert f"{round(lead_pct)}% ahead" not in wc["explanation"]
 
@@ -649,7 +649,7 @@ def test_insights_never_500s_on_any_schema(name, mode):
 def test_sales_date_schema_is_the_regression_and_computes_what_changed():
     # The exact reproducer: a DATE column not named 'timestamp' must not 503, and
     # what_changed_most must actually compute (not just degrade to a limitation).
-    ds = _paste(_sales_csv())
+    ds = _paste(_sales_csv() + "\n2024-02-20,Widget,North,5,60" * 40)
     r = client.get(f"/datasets/{ds}/insights", params={"mode": "founder"})
     assert r.status_code == 200
     insights = r.json()["insights"]
@@ -1704,3 +1704,38 @@ def test_excel_is_read_row_by_row_with_the_same_result():
     assert rows[2] == [""] * 6
     assert rows[3] == ["", "5.25", "x", "2025-01-02 03:04:00", "l1\nl2", ""]
     assert rows[-1] == ["c", "1", "2", "", "5", "wider"] and len(rows) == 65
+
+
+def _findings(csv_text):
+    ds = _paste(csv_text)
+    body = client.get(f"/datasets/{ds}/insights", params={"mode": "founder"}).json()
+    return {i["id"]: i for i in body["insights"]}
+
+
+def _dated(first, second, shops=("A", "B")):
+    """`first` and `second`: rows for each shop in the earlier and the later half."""
+    rows = ["date,shop,amount", "2026-01-01,A,5", "2026-03-01,A,5"]
+    for month, counts in (("01", first), ("02", second)):
+        for shop, n in zip(shops, counts):
+            rows += [f"2026-{month}-{i % 26 + 2:02d},{shop},{i % 9 + 1}" for i in range(n)]
+    return "\n".join(rows)
+
+
+def test_a_wobble_is_not_a_change():
+    assert _findings(_dated((30, 30), (26, 33)))["what_changed"]["is_limitation"]
+    real = _findings(_dated((30, 30), (90, 33)))["what_changed"]
+    assert not real["is_limitation"] and real["title"] == "A changed the most"
+
+
+def test_sentence_and_card_round_the_same_way():
+    text = _findings("shop,n\n" + "\n".join(["A,1"] * 137 + ["B,1"] * 63))["concentration_shop"]["explanation"]
+    assert "69% of rows (137 of 200)" in text and "32% have B" in text  # 68.5 and 31.5
+
+
+def test_decimal_commas_are_numbers():
+    r = client.post("/datasets/text", json={"text": "Artikel;Preis;Zahl;Code\nBrot;1.234,50;12,5;1,234\nMilch;-3,05 €;7;2,500"}).json()
+    kinds = {c["name"]: c["type"] for c in r["columns"]}
+    assert kinds["Preis"] == "number" and kinds["Zahl"] == "number"
+    rows = client.get(f"/datasets/{r['dataset_id']}/query").json()["data"]
+    assert [x["Preis"] for x in rows] == [1234.5, -3.05] and [x["Zahl"] for x in rows] == [12.5, 7]
+    assert [x["Code"] for x in rows] == [1234, 2500]
