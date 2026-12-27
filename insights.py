@@ -383,13 +383,18 @@ def _rowids(cur, table, base_where, base_params, extra_sql=None,
     return [int(r[0]) for r in cur.execute(sql, params).fetchall()]
 
 
+def _start(text: str) -> str:
+    """Sentences can start with a column's name, like "phone"."""
+    return text[:1].upper() + text[1:]
+
+
 def _insight(**kw) -> dict[str, Any]:
     """Build an insight dict with all required keys defaulted (keeps shape stable)."""
     base = {
         "id": kw.get("id", ""),
-        "title": kw.get("title", ""),
+        "title": _start(kw.get("title", "")),
         "category": kw.get("category", ""),
-        "explanation": kw.get("explanation", ""),
+        "explanation": _start(kw.get("explanation", "")),
         "why_it_matters": kw.get("why_it_matters", ""),
         "confidence": kw.get("confidence", 0.0),
         "trust_score": kw.get("trust_score", 0),
@@ -467,13 +472,15 @@ def _digest_text(explanation: str) -> str:
 # ---------------------------------------------------------------------------
 
 def compute_report(con, table: str, columns: list[dict], where: str = "",
-                   params: Optional[list] = None, mode: str = "analyst") -> dict[str, Any]:
+                   params: Optional[list] = None, mode: str = "analyst",
+                   raw: Optional[str] = None) -> dict[str, Any]:
     """Compute the full Evidence-Mode report for one (optionally filtered) dataset.
 
     ``con`` is a DuckDB connection (each section gets its own cursor from it),
     ``table`` the internal table name, ``columns`` the dataset's
     ``[{name, type, sql_type}]`` list, and ``where``/``params`` come from the shared
-    filter builder.
+    filter builder. ``raw`` is the table itself when ``table`` is a view that spells
+    names one way: rows are repeats only when the file really has them twice.
 
     Robustness contract: this ALWAYS returns a valid, JSON-serialisable report.
     Every section is isolated (try/except + time budget); a catastrophic failure
@@ -490,7 +497,7 @@ def compute_report(con, table: str, columns: list[dict], where: str = "",
 
     try:
         return _finalize(_compute(con, table, columns, where, params, mode,
-                                  numeric, dates, texts, all_names))
+                                  numeric, dates, texts, all_names, raw or table))
     except Exception as exc:  # noqa: BLE001 - last-resort guard: never raise to the caller
         log.error("insights: catastrophic failure, returning minimal report: %r", exc, exc_info=True)
         return _finalize({
@@ -508,7 +515,7 @@ def compute_report(con, table: str, columns: list[dict], where: str = "",
         })
 
 
-def _compute(con, table, columns, where, params, mode, numeric, dates, texts, all_names) -> dict:
+def _compute(con, table, columns, where, params, mode, numeric, dates, texts, all_names, raw) -> dict:
     """Inner body of compute_report; wrapped by the last-resort guard above."""
     base = con.cursor()
     total = int(base.execute(f"SELECT COUNT(*) FROM {_qi(table)}{where}", params).fetchone()[0])
@@ -522,7 +529,7 @@ def _compute(con, table, columns, where, params, mode, numeric, dates, texts, al
                                          "missing_pct": 0.0, "type": c["type"]} for c in columns}
     missing_frac = {k: v["missing_fraction"] for k, v in missing_by_column.items()}
     try:
-        duplicate_rows, dup_example_rows = _duplicates(con.cursor(), table, all_names, where, params, total)
+        duplicate_rows, dup_example_rows = _duplicates(con.cursor(), raw, all_names, where, params, total)
     except Exception as exc:  # noqa: BLE001
         log.warning("insights: duplicate detection failed: %r", exc)
         duplicate_rows, dup_example_rows = 0, []
@@ -789,7 +796,8 @@ def _summary(cur, table, columns, numeric, dates, texts, where, params, total) -
         if mn is not None and mx is not None:
             span_days = None
             try:
-                span_days = (mx - mn).days
+                # Counted the way people do: the 1st to the 3rd is three days.
+                span_days = (_day_of(mx) - _day_of(mn)).days + 1
             except Exception:  # noqa: BLE001
                 span_days = None
             date_range = {"column": name, "min": _j(mn), "max": _j(mx), "span_days": span_days}
@@ -804,13 +812,17 @@ def _summary(cur, table, columns, numeric, dates, texts, where, params, total) -
     }
 
 
+def _day_of(value):
+    return value.date() if isinstance(value, datetime) else value
+
+
 def _exec_facts(summary, total, numeric, dates, texts) -> dict:
     dr = summary.get("date_range")
     span = None
     if dr:
         span = f"{dr['min']} to {dr['max']}"
         if dr.get("span_days") is not None:
-            span += f" ({dr['span_days']} days)"
+            span += f" ({_fmt(dr['span_days'])} {'day' if dr['span_days'] == 1 else 'days'})"
     return {"rows": total, "numeric": len(numeric), "dates": len(dates),
             "texts": len(texts), "date_span": span}
 
@@ -929,9 +941,11 @@ def _concentration_insights(cur, table, texts, where, params, total, missing_fra
             share2 = second_count / total
             if share - share2 < CONCENTRATION_LEAD:
                 continue  # neck and neck: neither group dominates
-            runner_clause = f", and {_pct(share2*100)}% have {second}."
+            # With only two groups the two percentages have to make 100, not 101.
+            shown2 = 100 - _pct(share * 100) if count + second_count == total else _pct(share2 * 100)
+            runner_clause = f", and {shown2}% have {second}."
             runner_metrics = {"runner_up": second, "runner_up_count": second_count,
-                              "runner_up_share_pct": round(share2 * 100, 2)}
+                              "runner_up_share_pct": shown2 if count + second_count == total else round(share2 * 100, 2)}
         out.append(_insight(
             id=f"concentration_{name}", title=f"Most common {_plain(name)}: {label}",
             category="hidden_patterns",
@@ -1157,13 +1171,25 @@ def _correlation_insights(cur, table, numeric, where, params, missing_frac, mode
             notability=0.0,
         )]
 
+    # One wild value, like 500,000 among sales of 3,000, can hide a real link or fake one.
+    # So values far outside the usual range are pulled in to its edge before comparing.
+    def tame(name: str) -> str:
+        ident = _qi(name)
+        q1, q3 = cur.execute(f"SELECT QUANTILE_CONT({ident}, 0.25), QUANTILE_CONT({ident}, 0.75) "
+                             f"FROM {_qi(table)}{where}", params).fetchone()
+        if q1 is None or not float(q3) > float(q1):
+            return ident
+        lo, hi = float(q1) - 3 * (float(q3) - float(q1)), float(q3) + 3 * (float(q3) - float(q1))
+        return f"LEAST(GREATEST({ident}, {lo!r}::DOUBLE), {hi!r}::DOUBLE)"
+
+    tamed = {name: tame(name) for name in numeric}
     pairs: list[tuple[float, str, str, int]] = []  # (r, a, b, n)
     for a, b in combinations(numeric, 2):
         ia, ib = _qi(a), _qi(b)
         cond = f"{ia} IS NOT NULL AND {ib} IS NOT NULL"
         w = _augment(where, cond)
         r, n = cur.execute(
-            f"SELECT corr({ia}, {ib}), COUNT(*) FROM {_qi(table)}{w}", params
+            f"SELECT corr({tamed[a]}, {tamed[b]}), COUNT(*) FROM {_qi(table)}{w}", params
         ).fetchone()
         if r is None or n is None or int(n) < MIN_CORR_N:
             continue
@@ -1437,18 +1463,29 @@ def _what_changed_insights(cur, table, dates, texts, numeric, where, params, mis
                 # Over 200%, a raw "%" reads worse than a multiple ("6 times").
                 lead_txt = (f"{_times(leader_total / second_total)} as many as" if lead_pct > 200
                             else f"{_pct(lead_pct)}% more than")
-                lead_clause = f" It has the most rows of any {_plain(dim)}, {lead_txt} {second_label}."
+                lead_clause = f" {top['label']} also has the most rows overall, {lead_txt} {second_label}."
                 lead_metrics = {"leader_total": leader_total, "second_total": second_total,
                                 "second_label": second_label, "lead_pct": round(lead_pct, 2)}
             # A change over 200% likewise reads better as a multiple.
-            change_txt = (f"{_times(top['second_half'] / base)} as many" if pct > 200 else f"{_pct(pct):+d}%")
+            change = lambda m: (f"{_times(m['second_half'] / max(1, m['first_half']))} as many"  # noqa: E731
+                                if m["delta"] / max(1, m["first_half"]) > 2 else
+                                f"{_pct(100 * m['delta'] / max(1, m['first_half'])):+d}%")
+            up = top["delta"] > 0
+            # The group with the most new rows is often just the biggest one, so say it
+            # when a smaller group moved faster.
+            speed = lambda m: abs(m["delta"]) / max(1, m["first_half"])  # noqa: E731
+            quick = max((m for m in real if (m["delta"] > 0) == up and m["first_half"] >= MIN_HALF_N
+                         and m["label"] not in (None, "")), key=speed, default=top)
+            faster = (f" In percent, {quick['label']} {'grew' if up else 'fell'} faster ({change(quick)})."
+                      if quick is not top and speed(quick) >= speed(top) + 0.05 else "")
             return [_insight(
-                id="what_changed", title=f"{top['label']} changed the most",
+                id="what_changed", title=f"{top['label']} {'added' if up else 'lost'} the most rows",
                 category="what_changed_most",
-                explanation=f"{top['label']} changed the most of any {_plain(dim)}: "
-                            f"{_fmt(top['first_half'])} rows in the first half of the dates and "
-                            f"{_fmt(top['second_half'])} in the second ({change_txt})."
+                explanation=f"{top['label']} {'added' if up else 'lost'} the most rows of any {_plain(dim)}: "
+                            f"from {_fmt(top['first_half'])} in the first half of the dates to "
+                            f"{_fmt(top['second_half'])} in the second ({change(top)})."
                             + lead_clause
+                            + faster
                             + _tech(mode, f" ({top['delta']:+,} rows between the two halves)"),
                 why_it_matters=_why("what_changed", mode, {}),
                 confidence=_confidence(n_first + n_second, effect),

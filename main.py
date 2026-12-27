@@ -262,8 +262,51 @@ def _fmt_num(x: float) -> str:
     return f"{x:,.2f}".rstrip("0").rstrip(".")
 
 
+# "Main Street" and "main street" are one shop. Every total has to agree on that, so the
+# pages that count and add up read a file through a view that spells each name one way.
+# The Data page, Fix it and the downloads read the file as it is.
+_views: dict[str, str] = {}     # table -> the view over it, or the table itself
+_view_lock = threading.Lock()
+_SAME_MAX = 300                 # a column with more mixed spellings than this is left alone
+
+
+def _one_spelling(table: str, columns: list[dict]) -> str:
+    """What to read for totals: ``table`` when every name is spelled one way, else a view."""
+    with _view_lock:
+        if table in _views:
+            return _views[table]
+        cur, fixed = _cursor(), []
+        for c in columns:
+            if c["type"] != "text" or c["sql_type"].upper() != "VARCHAR":
+                continue
+            ident = _qi(c["name"])
+            mixed = cur.execute(
+                f"SELECT LIST(v ORDER BY n DESC, v) FROM (SELECT {ident} v, COUNT(*) n FROM {_qi(table)} "
+                f"WHERE TRIM({ident}) <> '' GROUP BY 1) GROUP BY LOWER(TRIM(v)) HAVING COUNT(*) > 1 "
+                f"LIMIT {_SAME_MAX + 1}").fetchall()
+            if not mixed or len(mixed) > _SAME_MAX:
+                continue
+            text = lambda v: "'" + v.replace("'", "''") + "'"  # noqa: E731
+            cases = " ".join(f"WHEN {ident} IN ({', '.join(map(text, vs))}) THEN {text(vs[0].strip())}" for (vs,) in mixed)
+            fixed.append(f"CASE {cases} ELSE {ident} END AS {ident}")
+        view = table
+        if fixed:
+            view = f"{table}_same"
+            cur.execute(f"CREATE OR REPLACE VIEW {_qi(view)} AS SELECT rowid, * REPLACE ({', '.join(fixed)}) FROM {_qi(table)}")
+        _views[table] = view
+        return view
+
+
+def _drop_rows(table: str) -> None:
+    """Forget a file's rows, and the view over them."""
+    with _view_lock:
+        _views.pop(table, None)
+        con.execute(f"DROP VIEW IF EXISTS {_qi(table + '_same')}")
+    con.execute(f"DROP TABLE IF EXISTS {_qi(table)}")
+
+
 def _drop_locked(dataset_id: str) -> None:
-    con.execute(f"DROP TABLE IF EXISTS {_qi(_registry[dataset_id].table)}")
+    _drop_rows(_registry[dataset_id].table)
     del _registry[dataset_id]
 
 
@@ -1160,7 +1203,7 @@ def _refresh_from_source(meta: dict) -> dict[str, Any]:
                 live = _registry.get(dataset_id)
                 if live is not None:
                     live.size = max(0, _open_bytes() - before)
-                    con.execute(f"DROP TABLE IF EXISTS {_qi(live.table)}")
+                    _drop_rows(live.table)
                     con.execute(f"ALTER TABLE {_qi(tmp_table)} RENAME TO {_qi(live.table)}")
                     live.columns = columns
                     live.row_count = row_count
@@ -1373,7 +1416,7 @@ def delete_account(user: str = Depends(require_user)) -> dict[str, Any]:
     with _lock:
         mine = [k for k, d in _registry.items() if d.user_id == user]
         for did in mine:
-            con.execute(f"DROP TABLE IF EXISTS {_qi(_registry[did].table)}")
+            _drop_rows(_registry[did].table)
             del _registry[did]
     # 2) Remove persisted metadata (datasets + reports) for this user.
     db.delete_user_data(user)
@@ -1405,7 +1448,7 @@ def dataset_summary(dataset_id: str, user: str = Depends(require_user)) -> dict[
             plan += [(c["name"], "distinct")]
 
     row = cur.execute(
-        f"SELECT {', '.join(select_parts)} FROM {_qi(ds.table)}"
+        f"SELECT {', '.join(select_parts)} FROM {_qi(_one_spelling(ds.table, ds.columns))}"
     ).fetchone()
 
     total_rows = int(row[0])
@@ -1416,10 +1459,16 @@ def dataset_summary(dataset_id: str, user: str = Depends(require_user)) -> dict[
             val = round(float(val), 4)
         stats[col][key] = _jsonable(val)
 
+    numbers = [c["name"] for c in ds.columns if c["type"] == "number"]
+    whole = {c["name"] for c in ds.columns if "INT" in c["sql_type"].upper()}
+    ids = insights_mod._identifier_columns(cur, ds.table, numbers, whole, "", [], total_rows) if total_rows >= 10 else set()
+
     return {
         "total_rows": total_rows,
         "total_columns": len(ds.columns),
-        "columns": [{"name": c["name"], **stats[c["name"]]} for c in ds.columns],
+        # An order number is a number nobody wants added up, so the page leaves it out of totals.
+        "columns": [{"name": c["name"], **stats[c["name"]], **({"identifier": True} if c["name"] in ids else {})}
+                    for c in ds.columns],
     }
 
 
@@ -1602,7 +1651,8 @@ def dataset_chart(
         raise HTTPException(status_code=400, detail=f"Unknown column {column!r}.")
     where, params = _build_where(ds, filters)
     col = _qi(column)
-    tbl = _qi(ds.table)
+    # A filter comes from the Data page, so it names a value as the file spells it.
+    tbl = _qi(ds.table if where else _one_spelling(ds.table, ds.columns))
 
     if chart_type == "category_counts":
         sql = (
@@ -1771,7 +1821,7 @@ def dataset_compare(
     cur = _cursor()
     metric_expr = _compare_metric_expr(ds, agg, metric_column)
     where, params = _build_where(ds, filters)
-    tbl = _qi(ds.table)
+    tbl = _qi(_one_spelling(ds.table, ds.columns))
 
     rows, total = cur.execute(
         f"SELECT COUNT(*), {metric_expr} FROM {tbl}{where}", params
@@ -1850,7 +1900,8 @@ def dataset_insights(
     if con is None:
         raise HTTPException(status_code=503, detail="The server is still starting. Try again in a moment.")
     try:
-        report = insights_mod.compute_report(con, ds.table, ds.columns, where, params, mode)
+        report = insights_mod.compute_report(
+            con, ds.table if where else _one_spelling(ds.table, ds.columns), ds.columns, where, params, mode, raw=ds.table)
     except Exception:  # noqa: BLE001 - defence in depth; compute_report shouldn't raise
         import traceback
         traceback.print_exc()
@@ -1990,7 +2041,7 @@ def _share_columns(names: list[str], involved: list[str]) -> list[str]:
 def _share_payload(ds: Dataset, show_rows: bool) -> dict[str, Any]:
     """What a visitor sees. Built here from the data, never from what the browser
     sends, and holding only what the page shows."""
-    report = insights_mod.compute_report(con, ds.table, ds.columns, "", [], "founder")
+    report = insights_mod.compute_report(con, _one_spelling(ds.table, ds.columns), ds.columns, "", [], "founder", raw=ds.table)
     by_id = {i["id"]: i for i in report.get("insights", [])}
     types = {c["name"]: c["type"] for c in ds.columns}
     findings = []
@@ -2171,13 +2222,13 @@ def preview_weekly(dataset_id: str, metric: str, user: str = Depends(require_use
     ds = _get_dataset(dataset_id, user)
     cur = _cursor()
     start = last = weekly.monday(_now_ist().date()) - timedelta(days=7)
-    d = weekly.digest(cur, ds.table, ds.columns, metric, start)
+    d = weekly.digest(cur, _one_spelling(ds.table, ds.columns), ds.columns, metric, start)
     if not d["now_rows"]:
         when = f"CAST({_qi(weekly.date_column(ds.columns))} AS DATE)"
         latest = cur.execute(f"SELECT MAX({when}) FROM {_qi(ds.table)} WHERE {when} < ?", [start]).fetchone()[0]
         if latest is not None:
             start = weekly.monday(latest)
-            d = weekly.digest(cur, ds.table, ds.columns, metric, start)
+            d = weekly.digest(cur, _one_spelling(ds.table, ds.columns), ds.columns, metric, start)
     mail = weekly.render(d, ds.name, _APP_ORIGIN, "#")
     return {"subject": mail["subject"], "html": mail["html"], "older_week": start != last}
 
@@ -2221,7 +2272,7 @@ def weekly_build(dataset_id: str, x_refresh_secret: Optional[str] = Header(None)
             columns, _ = _build_table(table, path, None)
         if weekly.date_column(columns) is None:
             raise HTTPException(status_code=400, detail="The sheet no longer has a column of dates.")
-        d = weekly.digest(_cursor(), table, columns, row["metric"], this_monday - timedelta(days=7))
+        d = weekly.digest(_cursor(), _one_spelling(table, columns), columns, row["metric"], this_monday - timedelta(days=7))
         mail = weekly.render(d, meta["name"], _APP_ORIGIN, stop)
     except HTTPException as exc:
         # Later runs try again. The last one tells the owner.
@@ -2230,7 +2281,7 @@ def weekly_build(dataset_id: str, x_refresh_secret: Optional[str] = Header(None)
         mail = weekly.render_problem(str(exc.detail), meta["name"], _APP_ORIGIN, stop)
     finally:
         with _lock:
-            con.execute(f"DROP TABLE IF EXISTS {_qi(table)}")
+            _drop_rows(table)
         if path:
             try:
                 os.unlink(path)
