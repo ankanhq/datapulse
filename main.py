@@ -367,6 +367,7 @@ _rate: dict[tuple[str, str], tuple[int, int]] = {}   # (kind, user) -> (minute, 
 # People blocked since this process started. Supabase refuses them a new token at
 # once, but one they already hold stays valid for up to an hour; this closes that gap.
 _blocked_now: set[str] = set()
+_removed_now: set[str] = set()  # the same gap, for accounts the owner removed
 
 
 def _check_rate(kind: str, user: str, limit: int) -> None:
@@ -394,6 +395,8 @@ def require_user(authorization: Optional[str] = Header(None)) -> str:
     try:
         user = auth.user_id_from_token(token)
     except auth.AuthError:
+        raise HTTPException(status_code=401, detail="You've been signed out. Please sign in again.")
+    if user in _removed_now:
         raise HTTPException(status_code=401, detail="You've been signed out. Please sign in again.")
     if user in _blocked_now:
         raise HTTPException(status_code=403, detail="This account is blocked. Email rowmirasupport@gmail.com.")
@@ -1402,6 +1405,15 @@ def remove_picture(user: str = Depends(require_user)) -> dict[str, Any]:
     return {"picture": None}
 
 
+def _forget(user: str) -> None:
+    """Drop everything one account owns: its open files, then its saved records."""
+    with _lock:
+        for did in [k for k, d in _registry.items() if d.user_id == user]:
+            _drop_rows(_registry[did].table)
+            del _registry[did]
+    db.delete_user_data(user)
+
+
 @app.delete("/account")
 def delete_account(user: str = Depends(require_user)) -> dict[str, Any]:
     """Permanently delete the signed-in user's data and auth account (GDPR).
@@ -1412,15 +1424,9 @@ def delete_account(user: str = Depends(require_user)) -> dict[str, Any]:
     token, never from the request body.
     """
     assert con is not None
-    # 1) Drop any of this user's live in-memory DuckDB tables.
-    with _lock:
-        mine = [k for k, d in _registry.items() if d.user_id == user]
-        for did in mine:
-            _drop_rows(_registry[did].table)
-            del _registry[did]
-    # 2) Remove persisted metadata (datasets + reports) for this user.
-    db.delete_user_data(user)
-    # 3) Remove the auth account itself (best-effort; needs the service-role key).
+    # 1) Their files and saved records.
+    _forget(user)
+    # 2) Remove the auth account itself (best-effort; needs the service-role key).
     account_removed = auth.delete_auth_user(user)
     return {"deleted": True, "account_removed": account_removed}
 
@@ -2389,6 +2395,24 @@ def admin_block(user_id: str, req: BlockRequest, admin: str = Depends(require_ad
     else:
         _blocked_now.discard(user_id)
     return {"blocked": req.blocked}
+
+
+@app.delete("/admin/users/{user_id}")
+def admin_remove(user_id: str, admin: str = Depends(require_admin)) -> dict[str, bool]:
+    """Delete someone's account and everything it owns, for good. They aren't
+    blocked: the same address can sign up again and starts empty."""
+    if not _USER_ID_RE.match(user_id):
+        raise HTTPException(status_code=400, detail="That isn't an account id.")
+    if user_id == admin:
+        raise HTTPException(status_code=400, detail="You can't remove yourself here. Use Settings.")
+    # The account first: if Supabase refuses, nothing has been lost.
+    try:
+        auth.remove_user(user_id)
+    except auth.AdminUnavailable as exc:
+        raise HTTPException(status_code=503, detail="Supabase didn't remove that account. Try again.") from exc
+    _removed_now.add(user_id)
+    _forget(user_id)
+    return {"removed": True}
 
 
 if __name__ == "__main__":
