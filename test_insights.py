@@ -1494,6 +1494,21 @@ def test_owner_can_remove_an_account_with_everything_it_owns(monkeypatch):
     assert len(client.get("/datasets", headers=heads[other]).json()["datasets"]) == 1, "others are untouched"
 
 
+def test_someone_can_remove_their_own_file_only():
+    mine, theirs = ({"Authorization": f"Bearer {_token(sub=u)}"} for u in ("remover", "stranger"))
+    rows = "city,amount\n" + "\n".join(f"{'Delhi' if i % 4 else 'Pune'},{i % 7 + 1}" for i in range(60))
+    one, two = (client.post("/datasets/text", json={"text": rows}, headers=mine).json()["dataset_id"] for _ in range(2))
+    token = client.post(f"/datasets/{one}/share", json={"show_rows": False}, headers=mine).json()["url"].split("/")[-1]
+    assert client.get(f"/shared/{token}").status_code == 200
+    assert client.delete(f"/datasets/{one}", headers=theirs).status_code == 404
+    assert client.get(f"/datasets/{one}/summary", headers=mine).status_code == 200, "a stranger can't remove it"
+    assert client.delete(f"/datasets/{one}", headers=mine).json() == {"removed": True}
+    assert client.get(f"/shared/{token}").status_code == 404, "its share link stops"
+    assert client.get(f"/datasets/{one}/summary", headers=mine).status_code == 404
+    assert [d["dataset_id"] for d in client.get("/datasets", headers=mine).json()["datasets"]] == [two]
+    assert client.delete(f"/datasets/{one}", headers=mine).status_code == 404
+
+
 def test_answers_are_never_cached():
     r = client.get("/datasets")
     assert r.headers["cache-control"] == "no-store" and r.headers["x-content-type-options"] == "nosniff"

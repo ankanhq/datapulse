@@ -213,6 +213,18 @@ def list_datasets(user_id: str) -> list[dict]:
     return [_row_to_dataset(r) for r in cur.fetchall()]
 
 
+def remove_file(id: str, user_id: str) -> bool:
+    """Remove one of this user's files with its share link and Monday email. False if
+    they have no such file."""
+    with _lock:
+        meta = get_dataset(id)
+        if meta is None or meta["user_id"] != user_id:
+            return False
+        for table, key in (("shares", "dataset_id"), ("weekly_emails", "dataset_id"), ("datasets", "id")):
+            _exec(f"DELETE FROM {table} WHERE {key} = ? AND user_id = ?", (id, user_id))
+    return True
+
+
 def set_auto_refresh(id: str, mode: str) -> None:
     """Set a dataset's auto-refresh cadence ('off' | 'hourly' | 'daily')."""
     _exec("UPDATE datasets SET auto_refresh = ? WHERE id = ?", (mode, id))
