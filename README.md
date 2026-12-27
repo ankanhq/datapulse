@@ -1,69 +1,48 @@
 <img src="logo.png" width="72" alt="Rowmira logo">
 
-# Rowmira — Backend
+# Rowmira: the backend
 
-**Why the new name?** This app was called DataPulse. Many other data companies already use that name,
-so it now has its own: *row* + *mira* (Spanish for "look"), or "look at the row". The repos
-and `DATAPULSE_*` settings keep the old name for now.
+**See what your spreadsheet is hiding.** Open a sheet and [Rowmira](https://rowmira.vercel.app) shows what
+stands out, with the exact rows that prove it. Free, and you can use it without an account.
 
-Explore any CSV or Excel file instantly. Upload or paste a spreadsheet and get
-auto-detected columns, summary stats, a sortable/filterable table, adaptive
-charts, and CSV export — no signup. **Live:** https://rowmira.vercel.app
+![Overview: three findings from a café's sales sheet](docs/overview.jpg)
 
-![Rowmira](screenshot.png)
-
-This repo is the API: **FastAPI + DuckDB**, packaged with Docker. The
-[frontend](https://github.com/ankanhq/datapulse-frontend) is a separate React app.
-
-## What's new
-- **Evidence Mode** — turn any spreadsheet into a plain-English story with the proof attached.
-- **Compare Mode** — compare two slices of your data and see exactly what changed and why.
+This repo is the API: **FastAPI and DuckDB**, packaged with Docker. The app people see is in the
+[frontend repo](https://github.com/ankanhq/datapulse-frontend), with more pictures.
 
 ## What it does
 
-A visitor uploads a CSV/Excel file or pastes spreadsheet text (or pastes a file
-straight from the clipboard). The API parses it into an **isolated, in-memory
-DuckDB table** and exposes generic endpoints that adapt to whatever columns the
-file has:
+- **Opens** CSV, TSV and Excel files, pasted rows, Google Sheets and links to a CSV, up to 25 MB.
+- **Reads files the way people keep them** (`tidy.py`): a title above the headings, "Total" rows at the end,
+  amounts like ₹1,25,000, day-first dates, older Windows files. When unsure it changes nothing.
+- **Finds what stands out** (`insights.py`): busiest days, odd values, blanks, columns that move together
+  and changes over time, each with the rows behind it.
+- **Answers questions in plain words** (`ask.py`), such as "Which item sold the most in November?" It says
+  how it read the question, and names a word it doesn't know instead of guessing.
+- **Compares** two periods, two groups or two files.
+- **Makes a clean copy** (`cleaning.py`) with only the fixes the owner chose. The original never changes.
+- **Shares** a read-only link that can be turned off, and sends a **Monday email** about a linked Google
+  Sheet (`weekly.py`).
 
-- **Auto-detected schema** — every column is classified as `number`, `date`, or
-  `text`, and the rest of the API adapts to that.
-- **Summary stats** — row/column counts plus per-column basics (min/max/avg for
-  numbers, range for dates, distinct count for text).
-- **Sortable, filterable table** — pagination, sort on any column, and filters
-  built per column type.
-- **Adaptive charts** — category counts for text columns, a time series for date
-  columns, a value histogram for number columns.
-- **CSV export** of the current filtered + sorted view.
+Everything is worked out with DuckDB, numpy and rules. There is no AI service, so the same file gives the
+same answer every time.
 
-Nothing is written to disk: an upload is streamed to a temp file, loaded into
-DuckDB, and the temp file is deleted immediately. Each dataset is keyed by an
-opaque id so one visitor never sees another's data, and datasets are evicted once
-their rows fill the memory set aside for them or they go stale — which keeps memory
-bounded on a free-tier host. Uploads are capped at **25 MB**.
+![Evidence: eight odd values and the rows that prove them](docs/evidence.jpg)
 
-### Evidence Mode
-Turns your spreadsheet into a set of plain-English insights — with the proof
-attached. Every card is computed straight from your rows (real statistics, no
-LLM): an executive summary, the most notable findings ranked, category
-concentration, outliers, missing-data checks, correlations, and what changed most
-over time. Each insight carries a confidence score and a trust score, and a
-**Show evidence** button opens the exact rows and the calculation behind the
-claim. Use **Explain for** (Student / Analyst / Founder / Manager / Researcher) to
-reword the story, and **Generate report** to create a read-only shareable page.
+## Where data goes
 
-![Evidence Mode](evidence.png)
-
-### Compare Mode
-Compare two slices of your data — two date ranges, two filter sets, or a second
-uploaded file — and get the delta, % change, top movers, and a plain-English
-reason the metric moved.
+An upload goes to a temporary file, is loaded into an in-memory DuckDB table, and the temporary file is
+deleted. Rows are dropped after 30 idle minutes, when memory is needed for other files, or on a restart. The
+database (Supabase Postgres) keeps file names, column names, row counts, saved reports, share links with
+what they show, and Monday email choices. Each person can reach only their own files.
 
 ## Tech stack
 
 - **FastAPI** — HTTP API
-- **DuckDB** — in-process analytical engine (one isolated table per upload)
+- **DuckDB** — in-process analytical engine (one table per file)
 - **pandas + openpyxl/xlrd** — reading the first sheet of Excel files
+- **numpy** — statistics
+- **Supabase** — sign-in (Auth) and the Postgres database
 - **Docker** — deployment image (used on Render)
 
 ## Setup
@@ -77,7 +56,7 @@ pip install -r requirements.txt
 
 The sample endpoint loads a local file pointed to by `DATAPULSE_DATA_FILE`.
 Generate the built-in "story" sample — a small, business-shaped dataset designed
-so Evidence Mode shows strong cards on first click (a rising trend, one obvious
+so the findings are strong on first click (a rising trend, one obvious
 outlier, a dominant category):
 
 ```bash
@@ -100,7 +79,7 @@ Interactive docs at http://localhost:8000/docs
 
 ### Docker
 
-The image generates a 100k-row sample at build time, so it's self-contained:
+The image makes its own sample file when it is built:
 
 ```bash
 docker build -t datapulse-api .
@@ -119,17 +98,21 @@ All configuration is via environment variables:
 | `DATAPULSE_MAX_OPEN_MB`   | `120`                                           | Memory for the rows of open files, in MB.            |
 | `DATAPULSE_DATASET_TTL`   | `1800`                                          | Seconds before an idle dataset is evicted.           |
 | `DATAPULSE_SAMPLE_ROWS`   | `50000`                                         | Row cap when loading the sample.                     |
+| `DATAPULSE_LOADS_PER_MINUTE` | `20`                                         | Files one account may open per minute.               |
+| `DATAPULSE_CALLS_PER_MINUTE` | `600`                                        | Calls one account may make per minute.               |
+| `REFRESH_SECRET`          | _(optional)_                                    | Shared with the scheduled jobs. Unset turns them off. |
+| `ADMIN_EMAILS`            | _(optional)_                                    | Who may open the admin page. Unset means nobody.     |
 | `PORT`                    | `8000`                                          | Bind port (Render injects this).                     |
 | `SUPABASE_URL`            | _(required for auth)_                           | Supabase project URL (used for JWKS + userinfo).     |
 | `SUPABASE_JWT_SECRET`     | _(optional)_                                    | Legacy HS256 secret, accepted as a fallback.         |
-| `SUPABASE_SERVICE_ROLE_KEY` | _(optional)_                                  | Service-role key for the `/auth/v1/user` fallback.   |
+| `SUPABASE_SERVICE_ROLE_KEY` | _(optional)_                                  | Needed for deleting accounts and the admin page. Keep it secret.   |
 | `DATABASE_URL`            | `sqlite:///./datapulse.db`                      | Postgres URL for the metadata store (Supabase in prod). |
 
 ### Accounts & database (Supabase)
 
 Every `/datasets` and `/reports` endpoint requires a valid Supabase access token
 (`Authorization: Bearer <token>`) and is scoped to the token's user (`sub`);
-requests without a valid token get **401**, and one user's data is never visible
+guests have one too, from Supabase anonymous sign-in. Requests without a valid token get **401**, and one user's data is never visible
 to another (**403**). Tokens are verified against the project **JWKS** (the new
 asymmetric ES256/RS256 signing keys), with the legacy **HS256** secret and the
 `GET /auth/v1/user` endpoint as fallbacks — set whichever of `SUPABASE_JWT_SECRET`
@@ -161,21 +144,27 @@ endpoints (`/datasets`, `/datasets/text`, `/datasets/url`, `/datasets/sample`).
 | GET    | `/datasets/{id}/query`        | Paginated, sortable, filterable rows.                          |
 | GET    | `/datasets/{id}/export`       | Stream the filtered + sorted view as CSV.                      |
 | GET    | `/datasets/{id}/chart`        | Aggregated data for charting (adapts to the column type).      |
-| GET    | `/datasets/{id}/insights`     | Computed insight report — accepts `mode` and `filters`.        |
-| GET    | `/datasets/{id}/rows`         | The exact supporting rows behind an insight — accepts `rowids`.|
-| GET    | `/datasets/{id}/compare`      | Aggregate snapshot used by Compare Mode.                       |
-| POST   | `/reports`                    | Save a read-only shared report; returns a token.               |
-| GET    | `/reports/{token}`            | Open a previously saved shared report.                         |
+| GET    | `/datasets`                   | Your recent files.                                             |
+| DELETE | `/datasets/{id}`              | Remove one file from your list, for good.                      |
+| POST   | `/datasets/{id}/ask`          | Answer a question in plain words (`{ question }`).             |
+| GET    | `/datasets/{id}/questions`    | Questions worth asking of this file, with answers.             |
+| GET    | `/datasets/{id}/insights`     | The findings. Takes `mode` and `filters`.                      |
+| GET    | `/datasets/{id}/rows`         | The exact rows behind a finding. Takes `rowids`.               |
+| GET    | `/datasets/{id}/compare`      | The numbers for one side of a comparison.                      |
+| GET    | `/datasets/{id}/problems`     | Repeated rows, mixed spellings, blanks and odd numbers.        |
+| POST   | `/datasets/{id}/clean`        | A clean CSV copy with the chosen fixes.                        |
+| POST   | `/datasets/{id}/auto-refresh` | Refresh a linked sheet `hourly`, `daily` or `off`.             |
+| GET, POST, DELETE | `/datasets/{id}/share` | See, turn on or turn off the share link.                   |
+| GET    | `/shared/{token}`             | What a share link shows.                                       |
+| GET, POST, DELETE | `/datasets/{id}/weekly` | See, turn on or turn off the Monday email.                |
+| GET    | `/datasets/{id}/weekly/preview` | The Monday email as it would look now.                       |
+| POST   | `/reports`                    | Save a report.                                                 |
+| GET    | `/reports/{token}`            | Open a saved report. Only the account that made it can.        |
+| GET, PUT, DELETE | `/account/picture`  | Your profile picture.                                          |
+| DELETE | `/account`                    | Delete your account and everything it owns.                    |
 
-The Evidence Mode endpoints:
-
-- `GET /datasets/{id}/insights?mode=&filters=` — computed insight report
-- `GET /datasets/{id}/rows?rowids=` — the exact supporting rows behind an insight
-- `POST /reports` and `GET /reports/{token}` — save/open a read-only shared report
-- `GET /datasets/{id}/compare` — aggregate snapshot used by Compare Mode
-
-All insights are computed with **DuckDB + numpy** — no external AI service, and no
-API keys.
+The `/admin` and `/internal` endpoints are for the owner and the scheduled jobs. The full list is at `/docs`
+when you run it.
 
 Each load endpoint returns `{ dataset_id, name, source, source_url, row_count, columns }`,
 where `columns` is `[{ name, type, sql_type }]` and `type` is one of
@@ -210,16 +199,20 @@ keep the number of buckets readable.
 ### Examples
 
 ```bash
-# Load the sample, capture its id
-DSID=$(curl -s -X POST localhost:8000/datasets/sample | python3 -c "import sys,json;print(json.load(sys.stdin)['dataset_id'])")
+# Every call needs a Supabase access token
+AUTH="Authorization: Bearer $TOKEN"
 
-curl "localhost:8000/datasets/$DSID/summary"
-curl "localhost:8000/datasets/$DSID/query?page=1&page_size=20&sort_by=value&sort_order=desc"
-curl "localhost:8000/datasets/$DSID/chart?chart_type=time_series&column=timestamp&agg=avg&y_column=value"
-curl "localhost:8000/datasets/$DSID/chart?chart_type=category_counts&column=category"
+# Load the sample and keep its id
+DSID=$(curl -s -X POST -H "$AUTH" localhost:8000/datasets/sample | python3 -c "import sys,json;print(json.load(sys.stdin)['dataset_id'])")
+
+curl -H "$AUTH" "localhost:8000/datasets/$DSID/summary"
+curl -H "$AUTH" "localhost:8000/datasets/$DSID/query?page=1&page_size=20"
+curl -H "$AUTH" "localhost:8000/datasets/$DSID/insights"
+curl -H "$AUTH" -H "Content-Type: application/json" \
+  -d '{"question": "How many rows are there?"}' "localhost:8000/datasets/$DSID/ask"
 
 # Upload your own file
-curl -F "file=@mydata.csv" localhost:8000/datasets
+curl -H "$AUTH" -F "file=@mydata.csv" localhost:8000/datasets
 ```
 
 ## Security
@@ -250,9 +243,3 @@ repository variable (ending in `/health`) to use your own deployment.
 ## License
 
 [MIT](LICENSE)
-
-### Files the way people keep them
-
-`tidy.py` runs around every load. It skips a title above the headings, leaves out "Total" rows at the
-end (both are reported in `notes`), reads amounts like ₹1,25,000 as numbers, reads dates day first
-with the right century, and opens older Windows and UTF-16 files. When unsure it changes nothing.
