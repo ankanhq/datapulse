@@ -18,7 +18,7 @@ real Vercel URL.
 
 ## Part 1 — Backend on Render (Docker)
 
-The `Dockerfile` is self-contained: it generates a 100,000-row sample dataset at
+The `Dockerfile` is self-contained: it generates a small sample dataset at
 build time and points the sample endpoint at it via `DATAPULSE_DATA_FILE`. No
 data file needs to be committed — uploads and pastes don't need one at all.
 
@@ -66,7 +66,7 @@ The frontend reads its API base URL from `VITE_API_BASE` at **build time**.
    Use your real Render URL from Part 1, **no trailing slash**.
 4. **Deploy.**
 
-Record the frontend URL, e.g. `https://datapulse-frontend.vercel.app`.
+Record the frontend URL, e.g. `https://rowmira.vercel.app`.
 
 ---
 
@@ -85,7 +85,7 @@ Record the frontend URL, e.g. `https://datapulse-frontend.vercel.app`.
 
 **Backend (Render):**
 - `DATAPULSE_CORS_ORIGINS` — comma-separated allowed frontend origins **(required in prod)**
-- `DATAPULSE_DATA_FILE` — source file for the sample endpoint (default `./data_100k.csv` in the image)
+- `DATAPULSE_DATA_FILE` — source file for the sample endpoint (`./data_sample.csv` in the image)
 - `DATAPULSE_MAX_UPLOAD_MB` — per-upload size limit, MB (default 25)
 - `DATAPULSE_MAX_OPEN_MB` — memory for the rows of open files; past it, the least recently used are closed (default 120)
 - `DATAPULSE_DATASET_TTL` — seconds before an idle dataset is evicted (default 1800)
