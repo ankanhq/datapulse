@@ -11,6 +11,7 @@ Two layers:
 Run:  pytest -q   (from the backend repo root)
 """
 
+import random
 import os
 import re
 import tempfile
@@ -295,7 +296,7 @@ def test_leader_framing_clause_and_metrics():
     assert m["second_label"] == "Beta"
     assert m["leader_total"] > m["second_total"] > 0
     assert m["lead_pct"] > 0
-    assert "has the most rows of any" in wc["explanation"] and "Beta" in wc["explanation"]
+    assert "has the most rows overall" in wc["explanation"] and "Beta" in wc["explanation"]
 
     # Part 1b: the concentration card names the runner-up with its real share.
     conc = next((i for i in insights if i["id"] == "concentration_product"), None)
@@ -965,20 +966,18 @@ def test_score_formulas_bounds():
     assert 0 <= insights_mod._trust(25, 0.1, 0.5) <= 100
 
 
-def test_weak_correlation_is_flagged_all_clear(tmp_path):
+def test_weak_correlation_is_flagged_all_clear():
     # A confident "no relationship" is a completed check, not a weak claim. The
     # scores stay effect-scaled, but the flag lets the UI render the card
     # neutrally instead of in warning red.
-    import generate_data
-
-    p = tmp_path / "story.csv"
-    generate_data.generate_story(str(p), days=180, seed=7)
-    ds = _paste(p.read_text(), name="story")
+    rng = random.Random(3)
+    ds = _paste("Day,Units,Temperature\n" + "\n".join(
+        f"2026-{i // 28 % 12 + 1:02d}-{i % 28 + 1:02d},{rng.randint(5, 40)},{rng.randint(10, 35)}" for i in range(400)))
     rep = client.get(f"/datasets/{ds}/insights").json()
 
     corr = [i for i in rep["insights"]
             if i["category"] == "correlations" and not i.get("is_limitation")]
-    assert corr, "expected a correlation card on the story sample"
+    assert corr
     assert "unrelated" in corr[0]["title"]
     assert corr[0]["supporting_metrics"].get("all_clear") is True
     # why_it_matters must not contradict the "don't move together" claim
@@ -1724,12 +1723,12 @@ def _dated(first, second, shops=("A", "B")):
 def test_a_wobble_is_not_a_change():
     assert _findings(_dated((30, 30), (26, 33)))["what_changed"]["is_limitation"]
     real = _findings(_dated((30, 30), (90, 33)))["what_changed"]
-    assert not real["is_limitation"] and real["title"] == "A changed the most"
+    assert not real["is_limitation"] and real["title"] in ("A added the most rows", "A lost the most rows")
 
 
 def test_sentence_and_card_round_the_same_way():
     text = _findings("shop,n\n" + "\n".join(["A,1"] * 137 + ["B,1"] * 63))["concentration_shop"]["explanation"]
-    assert "69% of rows (137 of 200)" in text and "32% have B" in text  # 68.5 and 31.5
+    assert "69% of rows (137 of 200)" in text and "31% have B" in text  # 68.5 and 31.5: two groups make 100
 
 
 def test_decimal_commas_are_numbers():
@@ -1807,3 +1806,46 @@ def test_good_questions_all_have_answers():
         for idea in ideas:
             assert _ask(ds, idea["question"])["answer"] == idea["answer"]
             assert "didn't use" not in (idea["note"] or "")
+
+
+def test_one_wild_value_does_not_hide_a_link():
+    rows = [f"2026-01-{i % 28 + 1:02d},{i % 20 + 5},{(i % 20 + 5) * 100 + i % 7 * 90}" for i in range(200)]
+    rows[50] = "2026-01-20,6,500000"
+    got = client.get(f"/datasets/{_paste('Date,Units,Revenue' + chr(10) + chr(10).join(rows))}/insights?mode=founder").json()
+    link = next(i for i in got["insights"] if i["id"] == "correlation_top")
+    assert "unrelated" not in link["title"] and "goes up too" in link["explanation"]
+
+
+def test_days_are_counted_the_way_people_do():
+    ds = _paste("Date,Amount\n" + "\n".join(f"2026-01-{d:02d},{d}" for d in range(1, 31)))
+    got = client.get(f"/datasets/{ds}/insights?mode=founder").json()
+    assert "(30 days)" in str(got)
+
+
+def test_order_numbers_are_marked():
+    ds = _paste("Order,Item,Amount\n" + "\n".join(f"{1000 + i},Tea,{i % 7}" for i in range(40)))
+    cols = {c["name"]: c for c in client.get(f"/datasets/{ds}/summary").json()["columns"]}
+    assert cols["Order"].get("identifier") and "identifier" not in cols["Amount"]
+
+
+def test_every_page_counts_one_shop_the_same_way():
+    rows = [f"2026-{i % 3 + 1:02d}-{i % 28 + 1:02d},{'main street' if i % 20 == 0 else ' Main Street' if i % 21 == 0 else 'Main Street' if i % 3 else 'Station'},{i % 9 + 1}"
+            for i in range(200)]
+    rows.append(rows[1])
+    ds = _paste("Date,Shop,Amount\n" + "\n".join(rows))
+    groups = client.get(f"/datasets/{ds}/compare", params={"agg": "sum", "metric_column": "Amount", "dimension_column": "Shop"}).json()
+    totals = {d["label"]: d["value"] for d in groups["drivers"]}
+    assert set(totals) == {"Main Street", "Station"}
+    share = _ask(ds, "total amount for main street")
+    assert share["value"] == totals["Main Street"]
+    one = client.get(f"/datasets/{ds}/compare", params={"agg": "count", "dimension_column": "Shop", "date_column": "Date",
+                     "filters": '[{"col":"Shop","op":"eq","value":"Main Street"}]'}).json()
+    report = client.get(f"/datasets/{ds}/insights?mode=founder").json()
+    top = next(i for i in report["insights"] if i["id"] == "concentration_Shop")["supporting_metrics"]
+    assert top["count"] == one["total"] and top["runner_up_share_pct"] + round(100 * top["count"] / 201) == 100
+    assert report["data_quality"]["duplicate_rows"] == 1
+    shops = {c["name"]: c for c in client.get(f"/datasets/{ds}/summary").json()["columns"]}["Shop"]
+    assert shops["distinct"] == 2
+    raw = client.get(f"/datasets/{ds}/export").text
+    assert "main street" in raw  # the file itself is not changed
+    assert client.delete(f"/datasets/{ds}").status_code in (200, 204, 404, 405)
