@@ -1363,6 +1363,18 @@ def list_datasets(user: str = Depends(require_user)) -> dict[str, Any]:
     return {"datasets": items}
 
 
+@app.delete("/datasets/{dataset_id}")
+def forget_file(dataset_id: str, user: str = Depends(require_user)) -> dict[str, bool]:
+    """Take a file off the caller's list, with its rows, share link and Monday email.
+    Someone else's file looks the same as one that never was."""
+    if not db.remove_file(dataset_id, user):
+        raise HTTPException(status_code=404, detail="That file is already gone.")
+    with _lock:
+        if dataset_id in _registry:
+            _drop_locked(dataset_id)
+    return {"removed": True}
+
+
 class PictureRequest(BaseModel):
     picture: str
 
