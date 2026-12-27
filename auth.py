@@ -181,3 +181,12 @@ def get_auth_user(user_id: str) -> dict:
 def set_blocked(user_id: str, blocked: bool) -> None:
     """Stop someone signing in (about 100 years), or let them back in."""
     _admin("PUT", f"users/{user_id}", {"ban_duration": "876000h" if blocked else "none"})
+
+
+def remove_user(user_id: str) -> None:
+    """Delete an account. One that is already gone counts as removed."""
+    try:
+        _admin("DELETE", f"users/{user_id}")
+    except AdminUnavailable:
+        if any(u.get("id") == user_id for u in list_auth_users()[0]):
+            raise

@@ -1467,6 +1467,33 @@ def test_blocked_account_is_cut_off_at_once(monkeypatch):
     assert r.status_code == 403 and "blocked" in r.json()["detail"]
 
 
+def test_owner_can_remove_an_account_with_everything_it_owns(monkeypatch):
+    gone, other = ("00000000-0000-4000-8000-0000000000" + n for n in ("21", "22"))
+    heads = {u: {"Authorization": f"Bearer {_token(sub=u)}"} for u in (gone, other)}
+    for h in heads.values():
+        assert client.post("/datasets/text", json={"text": "a,b\n1,2\n3,4"}, headers=h).status_code == 200
+    assert client.delete(f"/admin/users/{other}", headers=heads[gone]).status_code in (404, 503), "owner only"
+    owner = "00000000-0000-4000-8000-000000000020"
+    monkeypatch.setattr(main, "_removed_now", set())
+    monkeypatch.setitem(main.app.dependency_overrides, main.require_admin, lambda: owner)
+
+    def refuse(user_id):
+        raise main.auth.AdminUnavailable("no")
+    monkeypatch.setattr(main.auth, "remove_user", refuse)
+    assert client.delete(f"/admin/users/{gone}").status_code == 503
+    assert len(client.get("/datasets", headers=heads[gone]).json()["datasets"]) == 1, "nothing lost"
+
+    removed = []
+    monkeypatch.setattr(main.auth, "remove_user", removed.append)
+    assert client.delete(f"/admin/users/{owner}").status_code == 400
+    assert client.delete("/admin/users/nonsense").status_code == 400
+    assert client.delete(f"/admin/users/{gone}").json() == {"removed": True} and removed == [gone]
+    assert client.get("/datasets", headers=heads[gone]).status_code == 401
+    assert main.db.usage_by_user().get(gone) is None
+    assert not [d for d in main._registry.values() if d.user_id == gone]
+    assert len(client.get("/datasets", headers=heads[other]).json()["datasets"]) == 1, "others are untouched"
+
+
 def test_answers_are_never_cached():
     r = client.get("/datasets")
     assert r.headers["cache-control"] == "no-store" and r.headers["x-content-type-options"] == "nosniff"
