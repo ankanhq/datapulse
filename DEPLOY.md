@@ -102,11 +102,11 @@ Record the frontend URL, e.g. `https://rowmira.vercel.app`.
 
 ```bash
 # Backend, exactly as Render runs it
-cd datapulse
+cd rowmira-backend
 docker build -t datapulse-api .
 docker run --rm -p 8000:8000 -e DATAPULSE_CORS_ORIGINS="http://localhost:5173" datapulse-api
 
 # Frontend against that backend
-cd ../datapulse-frontend
+cd ../rowmira
 VITE_API_BASE=http://localhost:8000 npm run build && npm run preview
 ```

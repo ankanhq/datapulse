@@ -8,7 +8,7 @@ stands out, with the exact rows that prove it. Free, and you can use it without 
 ![Overview: three findings from a café's sales sheet](docs/overview.jpg)
 
 This repo is the API: **FastAPI and DuckDB**, packaged with Docker. The app people see is in the
-[frontend repo](https://github.com/ankanhq/datapulse-frontend), with more pictures.
+[frontend repo](https://github.com/ankanhq/rowmira), with more pictures.
 
 ## What it does
 
